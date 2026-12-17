@@ -38,6 +38,9 @@ const request = z.strictObject({
   verdict: z.enum(["Passed", "Failed", "Skipped"]).optional(),
   report: z.string().max(200000).optional(),
   reviewed: z.array(z.string()).optional(),
+  provider: z.enum(["demo", "anthropic"]).default("demo"),
+  model: z.string().optional(),
+  consent: z.string().max(32000).optional(),
   generated: z.boolean().optional(),
   fail: z.boolean().optional(),
 });

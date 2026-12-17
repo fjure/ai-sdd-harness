@@ -1,0 +1,2 @@
+- [x] 1. Umsetzen und prüfen, dass der Versand unterbleibt
+- [x] 2. Umsetzen und prüfen, dass kein Entwurf wird gespeichert und Abbruch bleibt möglich

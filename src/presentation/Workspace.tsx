@@ -1,7 +1,7 @@
 import { Verification } from "./Verification";
 import { Dashboard, Relations } from "./Overview";
 import { reviewViews, PacketView } from "./Review";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 
 import {
   Layers,
@@ -48,9 +48,10 @@ const icons = {
 };
 const tabs = ["Refinement", "Arbeitsplan", "Abnahme", "Übersicht", "Graph"];
 type Result = ReturnType<typeof apply>;
-export async function api(r: Request): Promise<Result> {
+export async function api(r: Request, signal?: AbortSignal): Promise<Result> {
   const res = await fetch("/api", {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(r),
   });
@@ -109,11 +110,14 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
     warn("");
     edit(d);
   }
+  const pending = useRef<AbortController | null>(null);
   async function send(input: Partial<Request> & Pick<Request, "op">) {
     wait(true);
     warn("");
     try {
-      const out = await api({ role, project, version: s.version, ...input });
+      const controller = new AbortController();
+      pending.current = controller;
+      const out = await api({ role, project, version: s.version, ...input }, controller.signal);
       if (out.state) set(out.state);
       return out;
     } catch (e) {
@@ -373,7 +377,7 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
           {add("Ziel")}
         </nav>
         <div className="local">
-          <GitBranch /> Lokal · Demomodus
+          <GitBranch /> Lokaler Arbeitsbereich
         </div>
       </aside>
       <main>
@@ -401,6 +405,11 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
           </label>
         </div>
         <div className="page">
+          {busy && (
+            <button type="button" onClick={() => pending.current?.abort()}>
+              Anfrage abbrechen
+            </button>
+          )}
           {creating && (
             <section>
               <form

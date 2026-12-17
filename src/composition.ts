@@ -1,3 +1,5 @@
+import { provide } from "./infrastructure/provider";
+import { model } from "./application/text";
 import { graph, check } from "./domain";
 import { projectContext } from "./application/context";
 import { runAgent, type Capability } from "./application/runtime";
@@ -67,7 +69,29 @@ export async function perform(store: Repository, input: unknown, signal: AbortSi
   const result = dispatch(
     {
       suggest: async (context) => {
-        const output = await invoke(analyst, "refinement", context);
+        const r = input as import("./application").Request;
+        let output: ReturnType<typeof analyst.receive>;
+        if (r.provider === "anthropic") {
+          check(r.model === model && r.consent, "Modell wählen und Vorschau bestätigen");
+          const consent = r.consent;
+          const job = await runAgent(
+            {
+              model: { id: model, provider: "anthropic", capabilities: ["refinement"] },
+              invoke: (v: typeof context, signal) => provide(v, consent, signal),
+            },
+            {
+              id: crypto.randomUUID(),
+              purpose: analyst.purpose,
+              agent: { id: "analyst", role: { name: "Analyse", allowed: ["refinement"] } },
+              capability: "refinement",
+              input: context,
+              environment: { mode: "broker", network: false, processes: false },
+            },
+            signal,
+          );
+          if (job.state !== "completed") throw Error(job.reason);
+          output = job.output;
+        } else output = await invoke(analyst, "refinement", context);
         if (context.context)
           ensureFresh(store, (input as { project: string }).project, context.id, context.context);
         return output;

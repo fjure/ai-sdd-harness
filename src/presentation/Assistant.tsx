@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { model, envelope } from "../application/text";
 import { Sparkles, ArrowRight } from "lucide-react";
 import { analyst, promptFor } from "../demo/models";
 import { selection, type Suggestion } from "../application/context";
@@ -35,6 +37,11 @@ export function Assistant({
 }) {
   const key = scope;
   const answer = notes[key] ?? "";
+  const [external, choose] = useState(false);
+  const [consent, confirm] = useState("");
+  const data = selection(i, answer, s);
+  const payload = envelope(data);
+  const raw = JSON.stringify(payload);
   const suggestions = ideas[key] ?? [];
   const target = notes[`${key}/criterion`] || criteria.at(-1)?.id;
   const { question, hint } = promptFor(i);
@@ -43,7 +50,19 @@ export function Assistant({
       <div className="aihead">
         <Sparkles /> Refinement-Assistent
       </div>
-      <small>{analyst.recipient} · nur lokal</small>
+      <label>
+        Modell
+        <select
+          value={external ? "external" : "demo"}
+          onChange={(e) => {
+            choose(e.target.value === "external");
+            confirm("");
+          }}
+        >
+          <option value="demo">{analyst.recipient} · nur lokal</option>
+          <option value="external">Anthropic · {model} · extern</option>
+        </select>
+      </label>
       <h3>{question}</h3>
       <textarea
         aria-label="Antwort"
@@ -56,25 +75,48 @@ export function Assistant({
           {hint}
         </button>
       )}
-      <details>
-        <summary>Kontextvorschau</summary>
-        {analyst.recipient} · {analyst.purpose}
-        <pre>{JSON.stringify(selection(i, answer, s), null, 2)}</pre>
-        <label>
-          <input type="checkbox" checked={fail} onChange={(e) => toggle(e.target.checked)} />{" "}
-          Modellfehler simulieren
-        </label>
-      </details>
+      {external ? (
+        <article>
+          <b>Extern an Anthropic · {model}</b>
+          <p>{analyst.purpose} · einmalige kostenpflichtige Anfrage</p>
+          <pre>{JSON.stringify(payload, null, 2)}</pre>
+          <label>
+            <input
+              type="checkbox"
+              checked={raw === consent}
+              onChange={(e) => confirm(e.target.checked ? raw : "")}
+            />{" "}
+            Diese Daten und Kosten freigeben
+          </label>
+        </article>
+      ) : (
+        <details>
+          <summary>Kontextvorschau</summary>
+          {analyst.recipient} · {analyst.purpose}
+          <pre>{JSON.stringify(selection(i, answer, s), null, 2)}</pre>
+          <label>
+            <input type="checkbox" checked={fail} onChange={(e) => toggle(e.target.checked)} />{" "}
+            Modellfehler simulieren
+          </label>
+        </details>
+      )}
       <button
         type="button"
         className="primary wide"
-        disabled={busy || !answer.trim()}
+        disabled={busy || !answer.trim() || (external && raw !== consent)}
         onClick={async () => {
-          const out = await send({ op: "suggest", id: i.id, answer, fail });
+          confirm("");
+          const out = await send({
+            op: "suggest",
+            id: i.id,
+            answer,
+            fail: !external && fail,
+            ...(external ? { provider: "anthropic", model, consent } : {}),
+          });
           if (out?.suggestions) propose({ ...ideas, [key]: out.suggestions });
         }}
       >
-        Vorschläge erstellen <ArrowRight />
+        {external ? "An Anthropic senden" : "Vorschläge erstellen"} <ArrowRight />
       </button>
       {suggestions.map((a) => (
         <article key={a.kind}>

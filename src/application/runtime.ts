@@ -1,8 +1,12 @@
 export type Capability = "refinement" | "handoff";
 export type AgentRole = { name: string; allowed: readonly Capability[] };
 export type Agent = { id: string; role: AgentRole };
-export type Model = { id: string; provider: "demo"; capabilities: readonly Capability[] };
-export type Environment = { mode: "local"; network: false; processes: false };
+export type Model = {
+  id: string;
+  provider: "demo" | "anthropic";
+  capabilities: readonly Capability[];
+};
+export type Environment = { mode: "local" | "broker"; network: false; processes: false };
 export type Job<I> = {
   id: string;
   agent: Agent;
@@ -28,10 +32,11 @@ export async function runAgent<I, O>(
   const cancelled = { job: id, state: "cancelled" as const, reason: "Auftrag abgebrochen" };
   if (signal.aborted) return cancelled;
   if (
-    environment.mode !== "local" ||
+    (environment.mode === "broker"
+      ? adapter.model.provider !== "anthropic" || capability !== "refinement"
+      : environment.mode !== "local" || adapter.model.provider !== "demo") ||
     environment.network !== false ||
     environment.processes !== false ||
-    adapter.model.provider !== "demo" ||
     !agent.role.allowed.includes(capability) ||
     !adapter.model.capabilities.includes(capability)
   )
