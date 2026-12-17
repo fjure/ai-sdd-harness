@@ -2,6 +2,8 @@
 
 Lokaler Pilot einer AI Engineering Harness. Eine BA konkretisiert eine Anforderung, Produkt und Entwicklung entscheiden über konkrete Fassungen, QA hält Beobachtungen fest. Die Übergabe funktioniert ohne Chatverlauf.
 
+[Prüfbericht Iteration 3](docs/iteration-3.md) · [Klärung](docs/screens/klaerung.png) · [Konflikt](docs/screens/konflikt.png) · [Übergabe](docs/screens/frische-sitzung.png)
+
 ## Start
 
 Erprobt mit Node 22.18, npm 10.9, Git und Microsoft Edge unter Windows. Im Projektverzeichnis ausführen.
@@ -48,10 +50,10 @@ E2E und Benchmark verwenden Edge headless, alternativ den installierten Browserk
 
 ## Betrieb und Grenzen
 
-- Testidentitäten sind frei wählbar. Keine produktive Authentifizierung, keine echten Modelle, Agentenprozesse oder externen Übertragungen. Projektdateien sind eine lokale Vertrauensgrenze. Wer Schreibzugriff auf Git hat, kann auch Historien manipulieren.
+- Testidentitäten sind frei wählbar. Keine produktive Authentifizierung. Der Standardbetrieb verwendet lokale Demo-Adapter. Der optionale Textzugang ist unten beschrieben. Projektdateien sind eine lokale Vertrauensgrenze. Wer Schreibzugriff auf Git hat, kann auch Historien manipulieren.
 - Jede Revision und jede Entscheidung liegt separat unter aih/ als Markdown mit einzeiligen JSON-Metadaten zwischen Trennlinien. Git-Commits, Review und Merge bleiben in menschlicher Hand. Keine automatische Ablage von Übergabedateien. Die CLI kann das Paket ausgeben. Die Versionsbasis umfasst das gesamte Projekt, ein Konflikt verlangt einen expliziten Vergleich vor erneutem Speichern.
 - Den laufenden Server mit Strg+C beenden. Nach hartem Abbruch eine verbliebene aih/.write erst nach Prüfung auf aktive Schreiber manuell entfernen. Bei ungültigen Dateien zeigt die CLI Validierungsfehler. Vor Wiederherstellung aus Git ungesicherte Bearbeitungen sichern.
-- Lokale Ausführung ist auf den fest eingebauten Demotest begrenzt. Die Quelldatei liegt jetzt in src/demo/example.ts. Der frühere Projektbezug src/example.ts#submit bleibt als logischer Name erhalten.
+- Die lokale Testausführung ist auf den fest eingebauten Demotest begrenzt. Die Quelldatei liegt jetzt in src/demo/example.ts. Der frühere Projektbezug src/example.ts#submit bleibt als logischer Name erhalten.
 - Der SQLite-Index liegt im jeweiligen Git-Verzeichnis unter .git/aih-index.sqlite. Zum Neuaufbau den Server beenden, die Indexdatei umbenennen und das Projekt erneut öffnen. Die Markdown-Dateien bleiben maßgeblich. Node 22.18 kennzeichnet SQLite als experimentell.
 - OpenSpec 2.0.0 ist als Entwicklungswerkzeug fixiert. Der npm-Override hebt cross-spawn auf 7.1.2 an. Die verwalteten Git-Projekte benötigen kein OpenSpec.
 
@@ -69,6 +71,20 @@ Unter **Abnahme** kann QA einen Befund ohne Bewertung festhalten. Für einen man
 </testsuite>
 ```
 
-Das XML in das Eingabefeld kopieren und **JUnit importieren** wählen. Unterstützt werden testsuite und testsuites mit direkt enthaltenen Suiten, eine eindeutige Test-ID, maximal 200.000 Zeichen und keine DTD. Fehler, fachliches Scheitern und übersprungene Tests bleiben unterscheidbar. Die Metadaten sind nicht signiert. Der lokale Pilot setzt vertrauenswürdige Berichte voraus.
+Das XML in das Eingabefeld kopieren und **JUnit importieren** wählen. Unterstützt werden testsuite und testsuites mit direkt enthaltenen Suiten, eine eindeutige Test-ID, maximal 200.000 Zeichen und keine DTD. Fehler, fachliches Scheitern und übersprungene Tests bleiben unterscheidbar. Bei wiederholten Läufen zusätzlich am testcase die stabile Quelle, eine eindeutige Lauf-ID, die aufsteigende ganzzahlige Quellsequenz und optional die Ausführungszeit setzen. Zum Beispiel `aih-source="build" aih-run="build-42" aih-sequence="42" timestamp="2026-01-03T12:00:00Z"`. Dieselbe Sequenz darf innerhalb einer Quelle nicht für unterschiedliche Läufe wiederverwendet werden. Widersprüche ohne vergleichbare Reihenfolge bleiben ungeklärt. Der Importzeitpunkt und ein XML-Datum entscheiden die Reihenfolge nicht. Die Metadaten sind nicht signiert. Der lokale Pilot setzt vertrauenswürdige Berichte voraus.
 
 [Prüfbericht zur Stabilisierung](docs/stabilisierung.md)
+
+## Rundgang durch Iteration 3
+
+1. Für ein frisches Beispiel mit `npm run aih -- demo Pilot3` ein Projekt anlegen und nach dem Start **Pilot3** öffnen. Als BA die Story **Bestätigung anzeigen** bearbeiten. Als Titel „Kopie der Antragsbestätigung“ und als Beschreibung „Als Vermittler möchte ich eine Kopie der Antragsbestätigung erhalten, um den Abschluss zu dokumentieren.“ speichern. Nutzen und Ausschlüsse des Beispiels fachlich prüfen.
+2. Unter **Versand und Zustellung** jede Frage mit Begründung bestätigen. Als synthetische Beispiele eignen sich Versand auf Wunsch, Profiladresse, Hinweis bei fehlender Adresse und sichtbare Fehlermeldung. Für ein anderes Beispiel „Sportplatz stornieren“ verwenden und den Fragenkatalog **Frist und Ausnahme** wählen. Bei abweichenden Festlegungen im Epic zeigt die Story beide Quellen. Antworten über „ändern“ korrigieren.
+3. **Vorschläge erstellen** und einzeln bearbeiten. Zuerst Story und Kriterium, danach die drei Tests und den Task übernehmen. In jedem Test den tatsächlichen Quellpfad und Testdatenstand ergänzen. Ein Test ohne diese Angaben lässt sich als Entwurf ausgrenzen. Mindestens ein vollständiger verbindlicher Test bleibt erforderlich. Die Demo-Formularprüfung belegt die neuen Regeln nicht.
+4. Als Product Owner die Story prüfen und freigeben. Als BA die Beispiele und verbindlichen Tests prüfen und das Kriterium freigeben. Neu laden, Projekt wieder auswählen und als Entwicklung den neuen Task öffnen. **Übernehmen** zeigt die Vorschau. **An Noah übergeben** gibt nur die ausgewählten Einträge an den zweiten lokalen Adapter. Fehlende Beobachtungen und die Wirkung bleiben offen.
+5. Als BA unter **Bestehenden Code verstehen** den Ordnernamen eines Git-Projekts direkt unter AIH_HOME und eine darin versionierte TypeScript-Datei angeben. Der Bereich liest eine Datei aus HEAD. Eine ausgewählte Story kann einen Hinweis als bearbeitbaren Kriterienentwurf aufnehmen. Beim Öffnen ohne vorhandenes AIH-Projekt erzeugt der Server für die Oberfläche ein separates Demo-Projekt.
+
+## Optionaler externer Textzugang
+
+Der lokale Rundgang benötigt keinen Schlüssel. Für einen freigegebenen Betrieb auf dem Server **ANTHROPIC_API_KEY** aus der eigenen Geheimnisverwaltung in die Prozessumgebung geben und **AIH_EXTERNAL** auf `claude-haiku-4-5` setzen. Keine Schlüssel in Projektdateien oder die UI eintragen. Im Refinement explizit Anthropic auswählen, Empfänger und Versandinhalt prüfen und Daten und Kosten für genau diesen Aufruf freigeben. Nur den externen Regel- und Testentwurf unterstützt dieser Adapter. Der Fragekatalog und die Übergabe bleiben lokal.
+
+Die Deno-Abhängigkeit wird durch npm installiert. Ohne bestandene Isolationsproben bleibt der Versand gesperrt. Kein automatischer Wiederholungsversuch. Ein Abbruch kann eine bereits versandte Anfrage oder Kosten beim Anbieter nicht zurücknehmen. Eine Markierungsprüfung ersetzt keine Datenfreigabe. Für die optionale kostenpflichtige Integrationsprobe erst nach Freigabe zusätzlich **AIH_LIVE** auf `synthetic-approved` setzen und `node_modules/.bin/tsx --test tests/provider.test.ts` ausführen. Anschließend die Freigabevariable entfernen. Im normalen Testlauf muss sie fehlen.
