@@ -5,9 +5,18 @@ export interface Adapter<I, O> {
   receive(input: I): O;
 }
 export type Suggestion = { kind: "Kriterium" | "Test"; fields: Partial<Item> };
-export function selection(item: Item, answer: string) {
+export function selection(item: Item, answer: string, s?: State) {
   const { id, rev, title, text, scope, exclude } = item;
-  return { id, rev, title, text, scope, exclude, answer };
+  return {
+    id,
+    rev,
+    title,
+    text,
+    scope,
+    exclude,
+    answer,
+    context: s ? projectContext(s, item, "BA") : undefined,
+  };
 }
 export function handoff(s: State, task: Item) {
   const g = graph(s);
@@ -16,7 +25,7 @@ export function handoff(s: State, task: Item) {
   const items = [
     ...chain,
     ...criteria,
-    ...criteria.flatMap((c) => g.children(c)),
+    ...criteria.flatMap((c) => g.binding(c)),
     ...task.requires.map(g.get),
   ];
   const events = s.events
@@ -24,6 +33,7 @@ export function handoff(s: State, task: Item) {
     .map((e) => ({ ...e, current: g.current(e) }));
   const previous = s.history.filter((i) => items.some((a) => a.id === i.id && a.rev !== i.rev));
   return {
+    Kontext: projectContext(s, task, "Entwicklung"),
     Basis: { Commit: s.head, Arbeitsstand: s.code, Projekt: s.version },
     Ziel: chain[0],
     Task: task,
@@ -85,4 +95,79 @@ export function readable(p: Packet) {
   return Object.entries(p)
     .map(([k, v]) => `## ${k}\n${format(v)}`)
     .join("\n\n");
+}
+
+export function projectContext(s: State, focus: Item, role: "BA" | "Entwicklung", budget = 12000) {
+  const g = graph(s);
+  const reasons = new Map<Item, string>();
+  function include(i: Item, why: string) {
+    if (reasons.has(i) || i.draft) return;
+    reasons.set(i, why);
+    for (const id of i.requires) include(g.get(id), "Harte Voraussetzung");
+  }
+  include(focus, "Arbeitsauftrag");
+  for (const i of g.chain(focus)) include(i, "Ziel und Umfang");
+  for (const c of g.criteria(focus)) {
+    include(c, "Prüfregel");
+    for (const t of g.binding(c)) include(t, "Verbindlicher Test");
+  }
+  if (focus.kind === "Story") for (const t of g.children(focus, "Task")) include(t, "Umsetzung");
+  for (const i of [...reasons.keys()])
+    for (const id of i.links) include(g.get(id), "Verknüpfte Regel");
+  const entries: { origin: string; why: string; kind: string; content: string }[] = [];
+  const gaps: string[] = [],
+    omitted: string[] = [];
+  let remaining = budget;
+  function add(origin: string, why: string, kind: string, content: string) {
+    const row = { origin, why, kind, content };
+    const size = JSON.stringify(row).length + 1;
+    if (size > remaining) {
+      omitted.push(origin);
+      return;
+    }
+    entries.push(row);
+    remaining -= size;
+  }
+  for (const [i, why] of reasons) {
+    const origin = ref(i);
+    if (!i.title.trim()) gaps.push(`${origin} · Titel fehlt`);
+    if (i.kind === "Task" && !i.next) gaps.push(`${origin} · Prüfschritt fehlt`);
+    if (["Task", "Test"].includes(i.kind) && !s.inputs[i.id])
+      gaps.push(`${origin} · Quelle ungeklärt`);
+    const data = [
+      i.title,
+      i.text,
+      i.benefit,
+      i.scope,
+      i.exclude,
+      i.question,
+      i.example,
+      i.negative,
+      i.method,
+      i.before,
+      i.action,
+      i.result,
+      i.next,
+      i.data,
+      role === "Entwicklung" ? i.code : "",
+    ].filter(Boolean);
+    add(origin, why, g.approved(i) ? "Bestätigte Vorgabe" : "Arbeitsfassung", data.join(" · "));
+    if (i.code)
+      add(
+        origin,
+        "Quellenstand",
+        "Dateibezug",
+        [i.code, i.testFiles, i.dataFiles, s.inputs[i.id]].filter(Boolean).join(" · "),
+      );
+    for (const e of s.events.filter((e) => e.target === i.id && g.current(e))) {
+      add(
+        `${origin} · ${e.at}`,
+        e.role,
+        e.type === "Freigabe" ? "Entscheidung" : "Beobachtung",
+        e.type === "Freigabe" ? e.note : (e.result ?? e.type),
+      );
+    }
+  }
+  if (!g.criteria(focus).length) gaps.push("Kriterien fehlen");
+  return { role, entries, gaps, omitted, budget };
 }

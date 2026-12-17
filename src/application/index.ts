@@ -38,6 +38,7 @@ const request = z.strictObject({
   verdict: z.enum(["Passed", "Failed", "Skipped"]).optional(),
   report: z.string().max(200000).optional(),
   reviewed: z.array(z.string()).optional(),
+  generated: z.boolean().optional(),
   fail: z.boolean().optional(),
 });
 export type Request = z.input<typeof request>;
@@ -56,7 +57,7 @@ export function dispatch<A, B>(services: Services<A, B>, store: Repository, inpu
       check(role === "BA" && r.answer?.trim(), "Bitte als BA antworten.");
       if (r.fail)
         throw Error("Modell nicht erreichbar. Eingaben bleiben erhalten. Erneut versuchen.");
-      return { suggestions: services.suggest(selection(i, r.answer ?? "")) };
+      return { suggestions: services.suggest(selection(i, r.answer ?? "", s)) };
     }
     check(i.kind === "Task", "Task erforderlich");
     const reasons = g.blockers(i);
@@ -134,7 +135,7 @@ export function dispatch<A, B>(services: Services<A, B>, store: Repository, inpu
         passed: outcome.result === "Passed",
       });
     },
-    op !== "save",
+    op !== "save" || !!r.generated,
   );
   return { state, selected };
 }

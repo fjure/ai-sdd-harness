@@ -93,6 +93,19 @@ export function PacketView({
       <p>{packet.Task.text}</p>
       <small>Nächster Prüfschritt</small>
       <p>{packet.Prüfschritt}</p>
+      <details>
+        <summary>Auswahl und Herkunft · {packet.Kontext.role}</summary>
+        {packet.Kontext.entries.map((e, n) => (
+          <p key={e.origin + n}>
+            <b>
+              {e.origin} · {e.why}
+            </b>{" "}
+            {e.kind} · {e.content}
+          </p>
+        ))}
+        <p>{packet.Kontext.gaps.join(" · ")}</p>
+        {packet.Kontext.omitted.length > 0 && <p>Gekürzt · {packet.Kontext.omitted.join(", ")}</p>}
+      </details>
       <h4>Kriterien</h4>
       {packet.Kriterien.map((c) => (
         <p key={c.id}>

@@ -1,3 +1,5 @@
+import { graph, check } from "./domain";
+import { projectContext } from "./application/context";
 import { runAgent, type Capability } from "./application/runtime";
 import type { Adapter } from "./application/context";
 import { local, manual } from "./application/verification";
@@ -64,12 +66,38 @@ export async function perform(store: Repository, input: unknown, signal: AbortSi
   }
   const result = dispatch(
     {
-      suggest: (context) => invoke(analyst, "refinement", context),
+      suggest: async (context) => {
+        const output = await invoke(analyst, "refinement", context);
+        if (context.context)
+          ensureFresh(store, (input as { project: string }).project, context.id, context.context);
+        return output;
+      },
       resume: (packet) => invoke(successor, "handoff", packet),
       verification: { local: local(execute), manual, junit },
     },
     store,
     input,
   );
-  return { ...result, suggestions: await result.suggestions, response: await result.response };
+  const suggestions = await result.suggestions;
+  const response = await result.response;
+  if (result.packet && response)
+    ensureFresh(
+      store,
+      (input as { project: string }).project,
+      result.packet.Task.id,
+      result.packet.Kontext,
+    );
+  return { ...result, suggestions, response };
+}
+export function ensureFresh(
+  store: Repository,
+  project: string,
+  id: string,
+  original: ReturnType<typeof projectContext>,
+) {
+  const s = store.read(project);
+  check(
+    JSON.stringify(original) === JSON.stringify(projectContext(s, graph(s).get(id), original.role)),
+    "Vorschlag veraltet · Quellen geändert. Neu laden und erneut prüfen.",
+  );
 }

@@ -432,3 +432,23 @@ test("A4 – eindeutige ID, Altbestand und Wiederaufbau", () => {
   importCase(h);
   assert.equal(h.state.events.filter((e) => e.type === "Testlauf").length, 2);
 });
+
+import { projectContext } from "../src/application/context";
+import { ensureFresh } from "../src/composition";
+test("B – Quellenwechsel während des Auftrags, Budget und README", () => {
+  const h = verified();
+  const path = join(h.store.path("Demo"), "source.ts");
+  writeFileSync(path, "1");
+  h.send({ op: "open" });
+  h.change("T1", { code: "source.ts" });
+  const story = graph(h.state).get("S1");
+  const packet = projectContext(h.state, story, "BA");
+  assert(packet.entries.some((e) => e.kind === "Beobachtung"));
+  assert(!packet.entries.some((e) => e.origin === "T4@1"));
+  assert(projectContext(h.state, story, "BA", 50).omitted.length);
+  const finish = () => ensureFresh(h.store, "Demo", "S1", packet);
+  writeFileSync(join(h.store.path("Demo"), "README.md"), "unabhängig");
+  finish();
+  writeFileSync(path, "2");
+  assert.throws(finish, /veraltet/);
+});

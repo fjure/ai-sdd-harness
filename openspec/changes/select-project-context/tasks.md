@@ -1,0 +1,2 @@
+- [x] 1. Umsetzen und prüfen, dass Ergebnis verfällt, unabhängige README bleibt wirkungslos
+- [x] 2. Umsetzen und prüfen, dass Kürzungen und Pflichtlücken erscheinen in der Vorschau

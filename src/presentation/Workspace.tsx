@@ -564,6 +564,7 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
                   <div>
                     {tab === 0 && requirement && role === "BA" && (
                       <Assistant
+                        s={s}
                         scope={key}
                         i={root}
                         {...{
@@ -651,6 +652,7 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
               id: draft.id,
               kind: draft.kind,
               parent: draft.parent,
+              generated: !!draft.source,
               fields: v,
               version,
             });

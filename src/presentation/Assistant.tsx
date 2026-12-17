@@ -6,6 +6,7 @@ import type { Draft } from "./Editor";
 import type { Request, apply } from "../composition";
 export function Assistant({
   i,
+  s,
   scope,
   criteria,
   notes,
@@ -19,6 +20,7 @@ export function Assistant({
   send,
 }: {
   i: Item;
+  s: import("../domain").State;
   scope: string;
   criteria: Item[];
   notes: Record<string, string>;
@@ -57,7 +59,7 @@ export function Assistant({
       <details>
         <summary>Kontextvorschau</summary>
         {analyst.recipient} · {analyst.purpose}
-        <pre>{JSON.stringify(selection(i, answer), null, 2)}</pre>
+        <pre>{JSON.stringify(selection(i, answer, s), null, 2)}</pre>
         <label>
           <input type="checkbox" checked={fail} onChange={(e) => toggle(e.target.checked)} />{" "}
           Modellfehler simulieren
