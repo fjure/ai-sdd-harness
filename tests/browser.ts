@@ -6,6 +6,8 @@ import { chromium } from "playwright";
 import { Store } from "../src/composition";
 import { server } from "../src/server";
 const store = new Store(mkdtempSync(join(tmpdir(), "aih-browser-")));
+import { fixture } from "./fixture";
+fixture(store.root);
 store.init("Antragsportal", true);
 const app = server(store);
 const browser = await chromium.launch({ channel: process.env.AIH_BROWSER || "msedge" });
@@ -202,6 +204,16 @@ try {
   await click("Refinement");
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await shot("kopie-mobil");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await role("BA");
+  await page.getByText("Bestehenden Code verstehen").click();
+  await page.getByLabel("Projektordner").fill("Bestand");
+  await page.getByLabel("TypeScript-Datei").fill("aktion.ts");
+  await click("Datei erklären");
+  await page.getByText(/Ruft reservieren auf/).waitFor();
+  await page.locator(".inspect").screenshot({ path: "docs/screens/bestand.png" });
+  await click("Als Entwurf für S2 prüfen");
+  await click("Verwerfen");
   assert.deepEqual(errors, []);
   console.log("S5 + S8 OK · Browser, mobile Breite, Neuanlage");
 } finally {

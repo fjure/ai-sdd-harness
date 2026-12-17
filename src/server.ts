@@ -18,7 +18,7 @@ export function server(store: Store) {
           (!req.headers.origin || req.headers.origin === `http://${host}`),
         "Nur lokal verfügbar",
       );
-      if (req.url === "/api") {
+      if (req.url === "/api" || req.url === "/inspect") {
         if (req.method === "GET") return res.end(JSON.stringify(store.list()));
         check(
           req.method === "POST" && req.headers["content-type"] === "application/json",
@@ -30,6 +30,15 @@ export function server(store: Store) {
           size += chunk.length;
           check(size < 1000000, "Eingabe zu groß");
           chunks.push(chunk);
+        }
+        if (req.url === "/inspect") {
+          const { project, path } = JSON.parse(Buffer.concat(chunks).toString());
+          check(
+            typeof project === "string" && typeof path === "string",
+            "Projekt und Pfad erforderlich",
+          );
+          const { inspect } = await import("./infrastructure/inspect");
+          return res.end(JSON.stringify(inspect(store.path(project), path)));
         }
         const controller = new AbortController();
         res.once("close", () => controller.abort());

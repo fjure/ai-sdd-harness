@@ -686,3 +686,23 @@ del {
 .assistant pre {
   max-height: 340px;
 }
+.inspect {
+  margin: 0 0 16px;
+  color: #38545c;
+  overflow-wrap: anywhere;
+}
+.inspect[open] {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+}
+.inspect form {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.inspect input {
+  width: 100%;
+}

@@ -1,3 +1,4 @@
+import { Inspect } from "./Inspect";
 import { Verification } from "./Verification";
 import { Dashboard, Relations } from "./Overview";
 import { reviewViews, PacketView } from "./Review";
@@ -415,6 +416,13 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
             <button type="button" onClick={() => pending.current?.abort()}>
               Anfrage abbrechen
             </button>
+          )}
+          {role === "BA" && (
+            <Inspect
+              key={project}
+              modify={modify}
+              parent={root?.kind === "Story" ? root.id : undefined}
+            />
           )}
           {creating && (
             <section>

@@ -1,0 +1,1 @@
+- [x] 1. Umsetzen und prüfen, dass Commit, Pfad, Symbol und fehlender Beleg erscheinen ohne neue Sollregel
