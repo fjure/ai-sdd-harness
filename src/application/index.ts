@@ -58,6 +58,7 @@ export function dispatch<A, B>(services: Services<A, B>, store: Repository, inpu
     const i = g.get(id);
     if (op === "suggest") {
       check(role === "BA" && r.answer?.trim(), "Bitte als BA antworten.");
+      check(!g.conflicts(i).length, "Widersprüche vor dem Vorschlag klären");
       if (r.fail)
         throw Error("Modell nicht erreichbar. Eingaben bleiben erhalten. Erneut versuchen.");
       return { suggestions: services.suggest(selection(i, r.answer ?? "", s)) };

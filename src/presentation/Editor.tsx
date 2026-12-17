@@ -45,6 +45,7 @@ export type Draft = {
   id?: string;
   initial?: Partial<Item>;
   source?: string;
+  proposal?: import("../application/context").Suggestion;
 };
 export function Editor({
   draft: d,
@@ -110,6 +111,11 @@ export function Editor({
             <X />
           </button>
         </header>
+        {d.source && (
+          <p className="ok">
+            Vorschlag bearbeiten · Speichern legt einen Entwurf ohne Freigabe an.
+          </p>
+        )}
         {d.parent && (
           <p>
             Gehört zu {d.parent} · {s.items.find((i) => i.id === d.parent)?.title}
@@ -161,6 +167,19 @@ export function Editor({
                 ))}
             </details>
           ))}
+        {current && (
+          <div>
+            {Object.entries(labels).map(([k, label]) => {
+              const old = current[k as keyof Item],
+                next = v[k as keyof typeof v];
+              return old === next ? null : (
+                <p key={k}>
+                  <b>{label}</b> <del>{String(old || "leer")}</del> → {String(next || "leer")}
+                </p>
+              );
+            })}
+          </div>
+        )}
         {cache.version !== s.version && (
           <section>
             <b>Basis geändert. Aktuelle Fassung vergleichen</b>

@@ -118,7 +118,10 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
       const controller = new AbortController();
       pending.current = controller;
       const out = await api({ role, project, version: s.version, ...input }, controller.signal);
-      if (out.state) set(out.state);
+      if (out.state) {
+        set(out.state);
+        if (input.op === "open" || (input.op === "save" && !input.generated)) propose({});
+      }
       return out;
     } catch (e) {
       warn(e instanceof Error ? e.message : "Anfrage fehlgeschlagen");
@@ -265,7 +268,10 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
             </header>
             <h4>{t.title}</h4>
             <p>
-              {t.before} {t.action}
+              <b>Vorher</b> {t.before}
+            </p>
+            <p>
+              <b>Aktion</b> {t.action}
             </p>
             <p>
               <strong>Erwartet</strong> {t.result}
@@ -514,6 +520,27 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
                           </dl>
                         )}
                         {details(root)}
+                        {root.answers?.map((a) => (
+                          <p key={a.question}>
+                            <b>{a.question}</b>
+                            <br />
+                            {a.value}
+                            <br />
+                            <small>Grund · {a.reason}</small>
+                          </p>
+                        ))}
+                        {g.conflicts(root).map((c) => (
+                          <article key={c.source.id + c.answer.question} className="conflict">
+                            <b>Widerspruch · {c.answer.question}</b>
+                            <p>
+                              {ref(root)} · {c.answer.value}
+                            </p>
+                            <button type="button" onClick={() => go(c.source)}>
+                              {ref(c.source)} · {c.other.value}
+                            </button>
+                            <p>Beide Regeln vergleichen und die betroffene Antwort ändern.</p>
+                          </article>
+                        ))}
                         {approval(root)}
                       </section>
                     )}
@@ -573,6 +600,7 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
                   <div>
                     {tab === 0 && requirement && role === "BA" && (
                       <Assistant
+                        key={key}
                         s={s}
                         scope={key}
                         i={root}
@@ -673,7 +701,7 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
             if (draft.source && draft.kind === "Kriterium" && out.selected)
               write({ ...notes, [`${key}/criterion`]: out.selected });
             if (draft.source)
-              propose({ ...ideas, [key]: suggestions.filter((a) => a.kind !== draft.kind) });
+              propose({ ...ideas, [key]: suggestions.filter((a) => a !== draft.proposal) });
             edit(undefined);
             const created = out.state.items.find((i) => i.id === out.selected);
             if (created && !["Kriterium", "Test"].includes(created.kind)) go(created);

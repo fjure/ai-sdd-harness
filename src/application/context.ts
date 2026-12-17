@@ -4,9 +4,20 @@ export interface Adapter<I, O> {
   purpose: string;
   receive(input: I): O;
 }
-export type Suggestion = { kind: "Kriterium" | "Test"; fields: Partial<Item> };
+export type Suggestion = {
+  author?: string;
+  kind: "Kriterium" | "Test" | "Task" | "Story";
+  fields: Partial<Item>;
+};
 export function selection(item: Item, answer: string, s?: State) {
   const { id, rev, title, text, scope, exclude } = item;
+  const g = s && graph(s);
+  const answers = item.answers?.slice();
+  if (g && answers)
+    for (const source of [...g.chain(item), ...item.links.map(g.get)]) {
+      for (const a of source.answers ?? [])
+        if (!answers.some((v) => v.question === a.question)) answers.push(a);
+    }
   return {
     id,
     rev,
@@ -15,6 +26,7 @@ export function selection(item: Item, answer: string, s?: State) {
     scope,
     exclude,
     answer,
+    answers: item.kind === "Story" ? answers : undefined,
     context: s ? projectContext(s, item, "BA") : undefined,
   };
 }
@@ -46,6 +58,14 @@ export function handoff(s: State, task: Item) {
     Voraussetzungen: task.requires.map(g.get),
     Blocker: g.blockers(task),
     Querverweise: items.flatMap((i) => i.links.map(g.get)),
+    Antworten: chain.flatMap(
+      (i) => i.answers?.map((a) => `${ref(i)} · ${a.question} ${a.value} · ${a.reason}`) ?? [],
+    ),
+    Konflikte: chain.flatMap((i) =>
+      g
+        .conflicts(i)
+        .map((c) => `${ref(i)} ↔ ${ref(c.source)} · ${c.answer.value} / ${c.other.value}`),
+    ),
     Fragen: items.map((i) => i.question).filter(Boolean),
     Prüfschritt: task.next || "Fehlt",
     Lücken: [
@@ -151,7 +171,18 @@ export function projectContext(s: State, focus: Item, role: "BA" | "Entwicklung"
       i.data,
       role === "Entwicklung" ? i.code : "",
     ].filter(Boolean);
-    add(origin, why, g.approved(i) ? "Bestätigte Vorgabe" : "Arbeitsfassung", data.join(" · "));
+    add(
+      origin,
+      why,
+      g.approved(i)
+        ? "Bestätigte Vorgabe"
+        : i.proposedBy
+          ? "KI-Vorschlag · Entwurf"
+          : "Arbeitsfassung",
+      data.join(" · "),
+    );
+    for (const a of i.answers ?? [])
+      add(origin, a.question, "BA-Antwort", `${a.value} · ${a.reason}`);
     if (i.code)
       add(
         origin,

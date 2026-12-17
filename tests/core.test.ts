@@ -452,3 +452,69 @@ test("B – Quellenwechsel während des Auftrags, Budget und README", () => {
   writeFileSync(path, "2");
   assert.throws(finish, /veraltet/);
 });
+
+import { patterns, patternFor } from "../src/demo/models";
+for (const [title, ...values] of [
+  [
+    "Kopie der Bestätigung",
+    "Nur auf Wunsch senden",
+    "Adresse aus dem Profil",
+    "Fehlt die Adresse, Hinweis anzeigen",
+    "Fehler protokollieren",
+  ],
+  [
+    "Sportplatz stornieren",
+    "Bis 24 Stunden vorher",
+    "Platzzeit vor Ort",
+    "Genau 24 Stunden zulassen",
+    "Zu spät ablehnen",
+  ],
+])
+  test(`D – ${title} mit neuer Sitzung`, () => {
+    const h = setup();
+    h.change("S1", { title, text: title, links: [] });
+    const questions = patterns[patternFor(graph(h.state).get("S1"))];
+    assert.equal(questions.length, 4);
+    const answers = questions.map((question, n) => ({
+      question,
+      value: values[n],
+      reason: "Prüfbeispiel",
+    }));
+    h.change("S1", { answers });
+    h.change("E1", { answers: [{ ...answers[0], value: "Abweichend" }] });
+    h.store.close();
+    h.send({ op: "open" });
+    const g = graph(h.state);
+    assert.equal(g.conflicts(g.get("S1"))[0].source.id, "E1");
+    assert.throws(() => h.send({ op: "approve", role: "Product Owner", id: "S1" }), /Widerspruch/);
+    assert(h.send({ op: "take", id: "T4" }).packet);
+    h.change("E1", { answers: [answers[0]] });
+    const suggestions = h.send({ op: "suggest", id: "S1", answer: "Entwürfe" }).suggestions;
+    assert(suggestions);
+    assert.equal(suggestions.length, 6);
+    for (const a of suggestions) {
+      if (a.kind === "Story") h.change("S1", a.fields);
+      else
+        h.send({
+          op: "save",
+          kind: a.kind,
+          parent: a.kind === "Test" ? "K2" : "S1",
+          fields: { title: "", ...a.fields, code: "src/example.ts", data: "Beispiel" },
+        });
+    }
+    assert.equal(h.state.events.length, 0);
+    h.send({ op: "approve", role: "Product Owner", id: "S1" });
+    h.send({ op: "approve", id: "K2" });
+    h.store.close();
+    const fresh = new Store(h.store.root);
+    const result = apply(fresh, {
+      project: "Demo",
+      role: "Entwicklung",
+      op: "resume",
+      version: fresh.read("Demo").version,
+      id: "T5",
+    });
+    for (const term of [...values, "Product Owner", "BA für K2", "Wo wird", "Prüfen", "Rückfragen"])
+      assert(result.response?.includes(term), term);
+    fresh.close();
+  });

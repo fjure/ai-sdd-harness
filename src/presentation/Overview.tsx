@@ -87,7 +87,7 @@ export function Dashboard({ s, g, go, role }: Props & { role: Role }) {
       <div className="metrics">
         {[
           ["Offene Entscheidungen", decisions.length],
-          ["Freie Tasks", tasks.length - blocked.length],
+          ["Technisch freigegeben", `${tasks.filter(g.approved).length} / ${tasks.length}`],
           ["Kriterien belegt", `${criteria.filter(g.proven).length} / ${criteria.length}`],
         ].map(([label, count]) => (
           <div key={label}>

@@ -664,3 +664,25 @@ article details button {
     padding-inline: 3px;
   }
 }
+
+.assistant select,
+.clarify input {
+  width: 100%;
+}
+.clarify {
+  margin: 16px 0;
+}
+.clarify .row {
+  text-align: left;
+  color: var(--green);
+}
+.conflict {
+  background: #fff5e0;
+  border-left: 4px solid #ca7514;
+}
+del {
+  color: #92400e;
+}
+.assistant pre {
+  max-height: 340px;
+}

@@ -10,11 +10,12 @@ export function reviewViews(s: State, g: ReturnType<typeof graph>, go: (i: Item)
     return (
       <details>
         <summary>Details & Quellen · {ref(i)}</summary>
+        {i.proposedBy && <p>Aus Vorschlag von {i.proposedBy}</p>}
         {Object.entries(labels).map(([k, label]) => {
           const value = i[k as keyof Item];
           return value ? (
             <p key={k}>
-              <b>{label}</b> {value}
+              <b>{label}</b> {String(value)}
             </p>
           ) : null;
         })}
@@ -31,7 +32,29 @@ export function reviewViews(s: State, g: ReturnType<typeof graph>, go: (i: Item)
               <summary>
                 Früher · {ref(a)} · {a.title}
               </summary>
-              <pre>{JSON.stringify(a, null, 2)}</pre>
+              {Object.entries(labels).map(([k, label]) =>
+                a[k as keyof Item] === i[k as keyof Item] ? null : (
+                  <p key={k}>
+                    {label} · <del>{String(a[k as keyof Item] || "leer")}</del> →{" "}
+                    {String(i[k as keyof Item] || "leer")}
+                  </p>
+                ),
+              )}
+              {a.answers?.map((v) => (
+                <p key={v.question}>
+                  {v.question} {v.value} · {v.reason}
+                </p>
+              ))}
+              {s.events
+                .filter(
+                  (e) =>
+                    e.type === "Freigabe" && e.basis.split(" · ").includes(ref(a)) && !g.current(e),
+                )
+                .map((e) => (
+                  <p key={e.at}>
+                    Erneut prüfen · {e.role} · {e.target}
+                  </p>
+                ))}
             </details>
           ))}
       </details>

@@ -1,0 +1,2 @@
+- [x] 1. Umsetzen und prüfen, dass beide Quellen bleiben nach Neustart sichtbar und Freigabe wartet
+- [x] 2. Umsetzen und prüfen, dass bearbeitbare Entwürfe und ein neuer Adapter nutzen Entscheidungen ohne Chat

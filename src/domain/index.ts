@@ -15,6 +15,17 @@ export const fields = z.strictObject({
   example: str.default(""),
   negative: str.default(""),
   method: str.default(""),
+  proposedBy: str.optional(),
+  answers: z
+    .array(
+      z.strictObject({
+        question: z.string().trim().min(1).max(300),
+        value: z.string().trim().min(1).max(700),
+        reason: z.string().trim().min(1).max(500),
+      }),
+    )
+    .max(12)
+    .optional(),
   draft: z.boolean().optional(),
   testFiles: str.optional(),
   dataFiles: str.optional(),
@@ -109,6 +120,20 @@ export function graph(s: State) {
     return chain(i).flatMap((a) => children(a, "Kriterium"));
   }
   const binding = (c: Item) => children(c, "Test").filter((t) => !t.draft);
+  function conflicts(i: Item) {
+    const rules = [...new Set([...chain(i), ...i.links.map(get), ...criteria(i)])];
+    return (i.answers ?? []).flatMap((a) =>
+      rules
+        .filter((r) => r !== i)
+        .flatMap((r) =>
+          (r.answers ?? [])
+            .filter(
+              (b) => a.question === b.question && a.value.toLowerCase() !== b.value.toLowerCase(),
+            )
+            .map((b) => ({ source: r, other: b, answer: a })),
+        ),
+    );
+  }
   function basis(i: Item) {
     let context = chain(i);
     if (i.kind === "Task")
@@ -155,6 +180,7 @@ export function graph(s: State) {
     )
       return false;
     if (!matches(e)) return false;
+    if (e.type === "Freigabe" && conflicts(get(e.target)).length) return false;
     const i = get(e.target);
     return e.type !== "Freigabe" || i.kind !== "Task" || !missing(i).length;
   }
@@ -248,6 +274,8 @@ export function graph(s: State) {
   }
   function missing(i: Item, dependencies = true): string[] {
     const issues: string[] = [];
+    for (const c of conflicts(i))
+      issues.push(`Widerspruch mit ${ref(c.source)} · ${c.answer.question}`);
     if (!i.title.trim()) issues.push("Titel fehlt");
     if (
       ["Epic", "Story"].includes(i.kind) &&
@@ -288,6 +316,7 @@ export function graph(s: State) {
     return issues;
   }
   return {
+    conflicts,
     binding,
     resolution,
     associated,
@@ -307,6 +336,13 @@ export function graph(s: State) {
 export function validate(s: State) {
   const g = graph(s);
   for (const i of s.items) {
+    check(!i.draft || i.kind === "Test", "Nur Tests ausgrenzen");
+    check(
+      !i.answers ||
+        (["Story", "Epic"].includes(i.kind) &&
+          new Set(i.answers.map((a) => a.question)).size === i.answers.length),
+      "Antworten eindeutig an Anforderungen binden",
+    );
     check(i.id.startsWith(prefix[kinds.indexOf(i.kind)]), "ID passt nicht zum Typ");
     check(
       i.parent ? parents[i.kind]?.split(" ").includes(g.get(i.parent).kind) : i.kind === "Ziel",

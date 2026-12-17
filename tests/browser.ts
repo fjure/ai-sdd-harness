@@ -141,6 +141,67 @@ try {
     await page.locator("dialog").waitFor({ state: "detached" });
   }
   assert.equal(store.read("Neustart").items.length, 4);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByLabel("Projekt", { exact: true }).selectOption("Antragsportal");
+  await page.locator("nav button").filter({ hasText: "Bestätigung anzeigen" }).click();
+  await click("S2 bearbeiten");
+  await page.getByLabel("Titel", { exact: true }).fill("Kopie der Antragsbestätigung");
+  await page
+    .getByLabel("Beschreibung / Ziel")
+    .fill(
+      "Als Vermittler möchte ich eine Kopie der Antragsbestätigung erhalten, um den Abschluss zu dokumentieren.",
+    );
+  await click("Speichern");
+  const choices = [
+    "Nur auf ausdrücklichen Wunsch versenden",
+    "Geprüfte Adresse aus dem Profil",
+    "Ohne Adresse keinen Versand auslösen und Hinweis zeigen",
+    "Zustellfehler sichtbar melden",
+  ];
+  for (const [n, value] of choices.entries()) {
+    await page.getByLabel("Festlegung").fill(value);
+    await page.getByLabel("Begründung").fill("Abschluss nachvollziehbar dokumentieren");
+    if (n === 1) await shot("klaerung");
+    await click("Antwort bestätigen");
+    await page
+      .locator(".clarify")
+      .getByText(new RegExp(`${n + 1} von 4`))
+      .waitFor();
+  }
+  await click("Neu laden");
+  await page.getByText("Jetzt Entwürfe erstellen und einzeln prüfen.").waitFor();
+  await click("Vorschläge erstellen");
+  await page.getByText("Annahme · Task").waitFor();
+  for (let n = 0; n < 6; n++) {
+    await click("Prüfen & übernehmen");
+    if (n >= 2 && n <= 4) {
+      await page.getByLabel("Quelldateien", { exact: false }).fill("src/example.ts");
+      await page.getByLabel("Testdatenstand").fill("synthetisch");
+    }
+    await click("Speichern");
+    await page.locator("dialog").waitFor({ state: "detached" });
+  }
+  await click("Refinement");
+  await role("Product Owner");
+  await click("Story freigeben");
+  await page.getByText("Product Owner · freigegeben").waitFor();
+  await role("BA");
+  await click("Kriterium freigeben");
+  await page.getByText("BA · freigegeben").waitFor();
+  await page.reload();
+  await role("Entwicklung");
+  await page
+    .locator("nav button")
+    .filter({ hasText: "Kopie der Antragsbestätigung umsetzen" })
+    .click();
+  await click("Übernehmen");
+  await click("An Noah übergeben");
+  await page.getByText(/Nächster Schritt →/).waitFor();
+  await shot("frische-sitzung");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click("Refinement");
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await shot("kopie-mobil");
   assert.deepEqual(errors, []);
   console.log("S5 + S8 OK · Browser, mobile Breite, Neuanlage");
 } finally {
