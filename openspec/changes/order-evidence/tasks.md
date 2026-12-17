@@ -1,3 +1,3 @@
-- [x] 1. Umsetzen und prüfen, dass Fehler und technische Sperre bleiben, Duplikat erzeugt keinen Eintrag
-- [x] 2. Umsetzen und prüfen, dass kein Erfolg zählt, ein gewöhnlicher gültiger Fall ist zulässig
-- [x] 3. Umsetzen und prüfen, dass BA muss ergänzen oder ausgrenzen, mindestens ein verbindlicher Test bleibt
+- [x] 1. JUnit-Läufe nach Quelle und Sequenz auswerten, Duplikate erkennen und Altdaten nach Indexneuaufbau prüfen (A1, A4).
+- [x] 2. Unterdrückte, mehrdeutige und unbekannte Fälle gegen gewöhnliche Erfolge testen (A2, V1, A4).
+- [x] 3. Verbindliche Testfälle und ausgegrenzte Entwürfe im Kern und im Editor trennen (A3).

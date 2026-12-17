@@ -79,12 +79,26 @@ export function reviewViews(s: State, g: ReturnType<typeof graph>, go: (i: Item)
           <p>{e.note}</p>
           <small>
             {e.type === "Testlauf" && (g.current(e) ? "Maßgeblich · " : "Historisch · ")}
-            {e.source} {e.sequence} · {e.at}
+            {e.source} {e.sequence} · {e.method === "junit" ? "Import" : "Erfasst"} {e.at}
           </small>
           <details>
             <summary>Geprüfter Stand</summary>
             <small>
-              {e.basis} {e.data} {e.runId} {e.executedAt} {e.digest}
+              {e.basis} {e.data}
+              {e.runId && (
+                <>
+                  <br />
+                  Lauf · {e.runId}
+                  <br />
+                  Ausgeführt · {e.executedAt || "Zeit unbekannt"}
+                </>
+              )}
+              {e.digest && (
+                <>
+                  <br />
+                  SHA-256 · {e.digest}
+                </>
+              )}
             </small>
           </details>
         </div>
@@ -150,7 +164,17 @@ export function PacketView({
       <button type="button" onClick={resume}>
         An Noah übergeben
       </button>
-      <p>{pack?.response}</p>
+      {pack?.response && (
+        <section className="reply">
+          <h4>Übernommen · Noah</h4>
+          {pack.response
+            .split("\n")
+            .filter(Boolean)
+            .map((line, n) => (
+              <p key={line + n}>{line}</p>
+            ))}
+        </section>
+      )}
     </article>
   );
 }

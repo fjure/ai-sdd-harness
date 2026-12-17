@@ -1,4 +1,4 @@
-import { type Item, ref } from "../domain";
+import type { Item } from "../domain";
 import type { Adapter, Suggestion, selection, Packet } from "../application/context";
 import { rule, testCase } from "./example";
 export function promptFor({ title, text }: Item) {
@@ -106,17 +106,33 @@ export const analyst: Adapter<ReturnType<typeof selection>, Suggestion[]> = {
     ];
   },
 };
-export const successor: Adapter<Packet, string> = {
+export const successor: Adapter<Packet["Kontext"], string> = {
   recipient: "Noah · Demo 2",
   purpose: "Auftrag ohne Chat fortsetzen",
-  receive(p) {
-    return `${ref(p.Task)} · ${p.Task.title} für „${p.Ziel.title}“. Entscheidungen · ${p.Antworten.join(" · ") || "Keine Antworten"} · ${p.Entscheidungen.filter(
-      (e) => e.current && e.type === "Freigabe",
-    )
-      .map((e) => `${e.role} für ${e.target}`)
-      .join(
-        ", ",
-      )}. Offen · ${[...p.Fragen, ...p.Konflikte, ...p.Lücken].join(" · ")}. Prüfen · ${p.Tests.map((t) => `${t.action} → ${t.result}`).join(" · ")}. Nächster Schritt → ${p.Prüfschritt}`;
+  receive({ entries, gaps, omitted }) {
+    const next = entries.find((e) => e.kind === "Prüfschritt");
+    const task = entries.find((e) => e.why === "Arbeitsauftrag");
+    const goal = entries.find((e) => e.origin.startsWith("G"));
+    const approvals = entries
+      .filter((e) => e.kind === "Entscheidung")
+      .map((e) => `${e.why} für ${e.origin.split("@")[0]}`);
+    const answers = entries
+      .filter((e) => e.kind === "BA-Antwort")
+      .map((e) => `${e.origin} · ${e.content}`);
+    const questions = entries.filter((e) => e.kind === "Annahme").map((e) => e.content);
+    const tests = entries
+      .filter((e) => e.why === "Verbindlicher Test")
+      .map((e) => `${e.origin} · ${e.content}`);
+    return [
+      `${task?.origin} · ${task?.content.split(" · ")[0] ?? "Auftrag fehlt"}`,
+      `Ziel · ${goal?.content ?? "fehlt"}`,
+      `Nächster Schritt → ${next?.content ?? "Prüfschritt klären"}`,
+      `Entscheidungen · ${approvals.join(", ") || "ausstehend"}`,
+      ...answers,
+      `Offen · ${[...questions, ...gaps].join(" · ") || "Keine Angaben"}`,
+      `Prüfen · ${tests.join("\n") || "Tests festlegen"}`,
+      omitted.length ? `Gekürzt · ${omitted.join(", ")}` : "",
+    ].join("\n");
   },
 };
 

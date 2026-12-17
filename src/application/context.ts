@@ -9,11 +9,11 @@ export type Suggestion = {
   kind: "Kriterium" | "Test" | "Task" | "Story";
   fields: Partial<Item>;
 };
-export function selection(item: Item, answer: string, s?: State) {
+export function selection(item: Item, answer: string, s?: State, guided = !!item.answers?.length) {
   const { id, rev, title, text, scope, exclude } = item;
   const g = s && graph(s);
-  const answers = item.answers?.slice();
-  if (g && answers)
+  const answers = item.answers?.slice() ?? [];
+  if (g)
     for (const source of [...g.chain(item), ...item.links.map(g.get)]) {
       for (const a of source.answers ?? [])
         if (!answers.some((v) => v.question === a.question)) answers.push(a);
@@ -26,7 +26,7 @@ export function selection(item: Item, answer: string, s?: State) {
     scope,
     exclude,
     answer,
-    answers: item.kind === "Story" ? answers : undefined,
+    answers: item.kind === "Story" && guided ? answers : undefined,
     context: s ? projectContext(s, item, "BA") : undefined,
   };
 }
@@ -75,7 +75,7 @@ export function handoff(s: State, task: Item) {
       ...(!task.code ? ["Codebezug fehlt"] : []),
       ...(!events.length ? ["Keine Entscheidungen"] : []),
       ...(!items.some((i) => i.question) ? ["Keine Fragen erfasst"] : []),
-      ...criteria.filter((c) => !g.children(c).length).map((c) => `${ref(c)} ohne Test`),
+      ...criteria.filter((c) => !g.binding(c).length).map((c) => `${ref(c)} ohne Test`),
     ],
   };
 }
@@ -154,20 +154,24 @@ export function projectContext(s: State, focus: Item, role: "BA" | "Entwicklung"
     if (i.kind === "Task" && !i.next) gaps.push(`${origin} · Prüfschritt fehlt`);
     if (["Task", "Test"].includes(i.kind) && !s.inputs[i.id])
       gaps.push(`${origin} · Quelle ungeklärt`);
+    if (i.kind === "Kriterium" && !g.binding(i).length) gaps.push(`${origin} · Test fehlt`);
+    if (i.question) add(origin, "Offene Frage", "Annahme", i.question);
+    if (i === focus && i.next) add(origin, "Nächster Schritt", "Prüfschritt", i.next);
+    if (i.answers?.length)
+      for (const c of g.conflicts(i))
+        gaps.push(`${origin} ↔ ${ref(c.source)} · ${c.answer.question}`);
     const data = [
       i.title,
       i.text,
       i.benefit,
       i.scope,
       i.exclude,
-      i.question,
       i.example,
       i.negative,
       i.method,
       i.before,
       i.action,
       i.result,
-      i.next,
       i.data,
       role === "Entwicklung" ? i.code : "",
     ].filter(Boolean);

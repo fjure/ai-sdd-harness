@@ -21,7 +21,7 @@ export interface Repository {
 }
 export interface Services<A = Suggestion[], B = string> {
   suggest(input: ReturnType<typeof selection>): A;
-  resume(packet: Packet): B;
+  resume(packet: Packet["Kontext"]): B;
   verification: Record<"local" | "manual" | "junit", VerificationAdapter>;
 }
 const request = z.strictObject({
@@ -41,6 +41,7 @@ const request = z.strictObject({
   provider: z.enum(["demo", "anthropic"]).default("demo"),
   model: z.string().optional(),
   consent: z.string().max(32000).optional(),
+  guided: z.boolean().optional(),
   generated: z.boolean().optional(),
   fail: z.boolean().optional(),
 });
@@ -61,7 +62,7 @@ export function dispatch<A, B>(services: Services<A, B>, store: Repository, inpu
       check(!g.conflicts(i).length, "Widersprüche vor dem Vorschlag klären");
       if (r.fail)
         throw Error("Modell nicht erreichbar. Eingaben bleiben erhalten. Erneut versuchen.");
-      return { suggestions: services.suggest(selection(i, r.answer ?? "", s)) };
+      return { suggestions: services.suggest(selection(i, r.answer ?? "", s, r.guided)) };
     }
     check(i.kind === "Task", "Task erforderlich");
     const reasons = g.blockers(i);
@@ -70,7 +71,7 @@ export function dispatch<A, B>(services: Services<A, B>, store: Repository, inpu
     return {
       packet,
       markdown: readable(packet),
-      response: op === "resume" ? services.resume(packet) : undefined,
+      response: op === "resume" ? services.resume(packet.Kontext) : undefined,
     };
   }
   let selected = id;

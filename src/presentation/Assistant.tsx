@@ -3,7 +3,7 @@ import { graph } from "../domain";
 import { useState } from "react";
 import { model, envelope } from "../application/text";
 import { Sparkles, ArrowRight } from "lucide-react";
-import { analyst, promptFor, patterns } from "../demo/models";
+import { analyst, promptFor, patterns, patternFor } from "../demo/models";
 import { selection, type Suggestion } from "../application/context";
 import type { Item } from "../domain";
 import type { Draft } from "./Editor";
@@ -38,18 +38,15 @@ export function Assistant({
   send: (input: Omit<Request, "project" | "role">) => Promise<ReturnType<typeof apply> | undefined>;
 }) {
   const key = scope;
-  const guided = !!i.answers?.length;
+  const [choice, choosePattern] = useState("");
+  const pattern = choice || patternFor(i);
+  const guided = !!patterns[pattern].length;
   const answer = guided ? "Bestätigte Antworten verwenden" : (notes[key] ?? "");
   const [external, choose] = useState(false);
   const [consent, confirm] = useState("");
-  const data = selection(i, answer, s);
+  const data = selection(i, answer, s, guided);
   const incomplete =
-    guided &&
-    Object.values(patterns).some(
-      (list) =>
-        list.includes(i.answers?.[0]?.question ?? "") &&
-        list.some((q) => !data.answers?.some((a) => a.question === q)),
-    );
+    guided && patterns[pattern].some((q) => !data.answers?.some((a) => a.question === q));
   const payload = envelope(data);
   const raw = JSON.stringify(payload);
   const suggestions = ideas[key] ?? [];
@@ -63,6 +60,7 @@ export function Assistant({
       <label>
         Modell
         <select
+          aria-label="Modell"
           value={external ? "external" : "demo"}
           onChange={(e) => {
             choose(e.target.value === "external");
@@ -74,6 +72,8 @@ export function Assistant({
         </select>
       </label>
       <Questions
+        pattern={pattern}
+        setPattern={choosePattern}
         key={scope + i.rev}
         {...{ i, s, notes, scope, write, busy }}
         save={async (fields) => {
@@ -102,7 +102,23 @@ export function Assistant({
         <article>
           <b>Extern an Anthropic · {model}</b>
           <p>{analyst.purpose} · einmalige kostenpflichtige Anfrage</p>
-          <pre>{JSON.stringify(payload, null, 2)}</pre>
+          <p>{payload.system}</p>
+          <p>Ihre Antwort · {answer}</p>
+          {data.context?.entries.map((e, n) => (
+            <p key={e.origin + n}>
+              <b>
+                {e.origin} · {e.why}
+              </b>
+              <br />
+              {e.kind} · {e.content}
+            </p>
+          ))}
+          <p>{data.context?.gaps.join(" · ")}</p>
+          {!!data.context?.omitted.length && <p>Gekürzt · {data.context.omitted.join(", ")}</p>}
+          <details>
+            <summary>Exakter Versandinhalt</summary>
+            <pre>{JSON.stringify(payload, null, 2)}</pre>
+          </details>
           <label>
             <input
               type="checkbox"
@@ -116,7 +132,21 @@ export function Assistant({
         <details>
           <summary>Kontextvorschau</summary>
           {analyst.recipient} · {analyst.purpose}
-          <pre>{JSON.stringify(selection(i, answer, s), null, 2)}</pre>
+          {data.context?.entries.map((e, n) => (
+            <p key={e.origin + n}>
+              <b>
+                {e.origin} · {e.why}
+              </b>
+              <br />
+              {e.kind} · {e.content}
+            </p>
+          ))}
+          <p>{data.context?.gaps.join(" · ")}</p>
+          {!!data.context?.omitted.length && <p>Gekürzt · {data.context.omitted.join(", ")}</p>}
+          <details>
+            <summary>Alle Eingaben</summary>
+            <pre>{JSON.stringify(data, null, 2)}</pre>
+          </details>
           <label>
             <input type="checkbox" checked={fail} onChange={(e) => toggle(e.target.checked)} />{" "}
             Modellfehler simulieren
@@ -137,6 +167,7 @@ export function Assistant({
           confirm("");
           const out = await send({
             op: "suggest",
+            guided,
             id: i.id,
             answer,
             fail: !external && fail,

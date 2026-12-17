@@ -1,2 +1,3 @@
-- [x] 1. Umsetzen und prüfen, dass beide Quellen bleiben nach Neustart sichtbar und Freigabe wartet
-- [x] 2. Umsetzen und prüfen, dass bearbeitbare Entwürfe und ein neuer Adapter nutzen Entscheidungen ohne Chat
+- [x] 1. Antworten und Gründe speichern. Widersprüche aus beiden Revisionen rekonstruieren (D).
+- [x] 2. Story, Regel, Testfälle und Task einzeln prüfen und als Entwurf speichern (Browser).
+- [x] 3. PO- und BA-Freigaben von der technischen Entscheidung trennen und die Übernahme in einer neuen Sitzung prüfen (S2, D).

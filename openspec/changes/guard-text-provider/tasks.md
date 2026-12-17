@@ -1,2 +1,3 @@
-- [x] 1. Umsetzen und prüfen, dass der Versand unterbleibt
-- [x] 2. Umsetzen und prüfen, dass kein Entwurf wird gespeichert und Abbruch bleibt möglich
+- [x] 1. Datei-, Prozess- und Netzwerkzugriff vor Freigabe des Transports prüfen (C).
+- [x] 2. Empfänger, Zweck und Inhalt an die Zustimmung binden. Bei ungültiger oder verspäteter Antwort abbrechen (C).
+- [x] 3. Nicht erlaubte Fähigkeiten vor dem Adapteraufruf zurückweisen (C2).

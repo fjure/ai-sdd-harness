@@ -76,7 +76,7 @@ export async function perform(store: Repository, input: unknown, signal: AbortSi
           const consent = r.consent;
           const job = await runAgent(
             {
-              model: { id: model, provider: "anthropic", capabilities: ["refinement"] },
+              model: { id: model, provider: "external", capabilities: ["refinement"] },
               invoke: (v: typeof context, signal) => provide(v, consent, signal),
             },
             {

@@ -3,7 +3,7 @@ export type AgentRole = { name: string; allowed: readonly Capability[] };
 export type Agent = { id: string; role: AgentRole };
 export type Model = {
   id: string;
-  provider: "demo" | "anthropic";
+  provider: "demo" | "external";
   capabilities: readonly Capability[];
 };
 export type Environment = { mode: "local" | "broker"; network: false; processes: false };
@@ -33,7 +33,7 @@ export async function runAgent<I, O>(
   if (signal.aborted) return cancelled;
   if (
     (environment.mode === "broker"
-      ? adapter.model.provider !== "anthropic" || capability !== "refinement"
+      ? adapter.model.provider !== "external" || capability !== "refinement"
       : environment.mode !== "local" || adapter.model.provider !== "demo") ||
     environment.network !== false ||
     environment.processes !== false ||

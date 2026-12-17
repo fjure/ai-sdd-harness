@@ -1,1 +1,2 @@
-- [x] 1. Umsetzen und prüfen, dass Commit, Pfad, Symbol und fehlender Beleg erscheinen ohne neue Sollregel
+- [x] 1. Nur ausgewählte Git-Objekte lesen. Fehlende Aufrufziele und Quellen anzeigen (E).
+- [x] 2. Einen Entwurf im Browser öffnen und ohne Änderung verwerfen.

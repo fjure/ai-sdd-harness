@@ -36,3 +36,26 @@ test("A1 – Fähigkeiten, Fehler und laufenden Auftrag abbrechen", async () => 
   assert.equal((await result).state, "cancelled");
   assert.equal((await run()).state, "cancelled");
 });
+
+test("C2 – externer Adapter erhält keine Übergabe", async () => {
+  let called = false;
+  const out = await runAgent(
+    {
+      model: { id: "other", provider: "external", capabilities: ["handoff"] },
+      invoke: async () => {
+        called = true;
+      },
+    },
+    {
+      id: "job",
+      purpose: "Negativprobe",
+      agent: { id: "test", role: { name: "test", allowed: ["handoff"] } },
+      capability: "handoff",
+      environment: { mode: "broker", network: false, processes: false },
+      input: "synthetisch",
+    },
+    new AbortController().signal,
+  );
+  assert.equal(out.state, "denied");
+  assert(!called);
+});

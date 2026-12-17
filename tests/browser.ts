@@ -172,6 +172,13 @@ try {
   }
   await click("Neu laden");
   await page.getByText("Jetzt Entwürfe erstellen und einzeln prüfen.").waitFor();
+  await page.getByLabel("Modell", { exact: true }).selectOption("external");
+  assert(await page.getByRole("button", { name: "An Anthropic senden" }).isDisabled());
+  await page.getByText("Exakter Versandinhalt").click();
+  assert((await page.locator(".assistant pre").innerText()).includes("claude-haiku-4-5"));
+  await page.getByText("Exakter Versandinhalt").click();
+  await page.locator(".assistant article").screenshot({ path: "docs/screens/versand.png" });
+  await page.getByLabel("Modell", { exact: true }).selectOption("demo");
   await click("Vorschläge erstellen");
   await page.getByText("Annahme · Task").waitFor();
   for (let n = 0; n < 6; n++) {
@@ -237,6 +244,7 @@ try {
     .locator(".conflict")
     .getByText(/Immer automatisch/)
     .waitFor();
+  await page.getByText(/Zuerst den Widerspruch/).waitFor();
   await shot("konflikt");
   for (const [id, requires] of [
     ["T4", "T3"],

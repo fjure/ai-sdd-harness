@@ -1,2 +1,3 @@
-- [x] 1. Umsetzen und prüfen, dass Ergebnis verfällt, unabhängige README bleibt wirkungslos
-- [x] 2. Umsetzen und prüfen, dass Kürzungen und Pflichtlücken erscheinen in der Vorschau
+- [x] 1. Auswahl, Rollenbezug, Lücken und Zeichenbudget prüfen (B).
+- [x] 2. Quellen nach der Antwort erneut vergleichen und unabhängige Änderungen ausnehmen (B2).
+- [x] 3. Dem zweiten Adapter ausschließlich die ausgewählten Einträge übergeben (D, B2).

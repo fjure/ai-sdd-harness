@@ -10,3 +10,7 @@ AIH SHALL Kontrollierter Modellzugang unterstützen. Getrennter Prozess ohne Pro
 #### Scenario: Kontrollierter Modellzugang 2
 - **WHEN** die Antwort verspätet oder ungültig ist
 - **THEN** kein Entwurf wird gespeichert und Abbruch bleibt möglich
+
+#### Scenario: Externer Auftrag ohne passende Fähigkeit
+- **WHEN** der vermittelte Adapter eine Übergabe statt einer Textanalyse anfordert
+- **THEN** erfolgt auch bei einer entsprechend weit gefassten Agentenrolle kein Aufruf

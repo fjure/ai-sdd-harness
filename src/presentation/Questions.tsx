@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { fields, ref, graph, type Item, type State } from "../domain";
-import { patterns, patternFor } from "../demo/models";
+import { patterns } from "../demo/models";
 export function Questions({
   i,
+  pattern,
+  setPattern,
   s,
   save,
   busy,
@@ -11,6 +13,8 @@ export function Questions({
   scope,
 }: {
   i: Item;
+  pattern: string;
+  setPattern: (p: string) => void;
   s: State;
   save: (f: ReturnType<typeof fields.parse>) => Promise<boolean>;
   busy: boolean;
@@ -19,7 +23,7 @@ export function Questions({
   scope: string;
 }) {
   const g = graph(s);
-  const [pattern, setPattern] = useState(() => patternFor(i));
+  const conflict = g.conflicts(i).length > 0;
   const [edit, select] = useState("");
   const answers = i.answers ?? [];
   const sources = [...g.chain(i).slice(0, -1), ...i.links.map(g.get)];
@@ -40,7 +44,7 @@ export function Questions({
         <select
           value={pattern}
           onChange={(e) => {
-            setPattern(e.target.value as keyof typeof patterns);
+            setPattern(e.target.value);
             select("");
           }}
         >
@@ -52,7 +56,7 @@ export function Questions({
       {questions.length > 0 && (
         <>
           <small>
-            {questions.length - open.length} von {questions.length} geklärt
+            {questions.length - open.length} von {questions.length} beantwortet
           </small>
           <progress max={questions.length} value={questions.length - open.length} />
         </>
@@ -124,6 +128,8 @@ export function Questions({
             Antwort bestätigen
           </button>
         </>
+      ) : conflict ? (
+        <p className="old">Zuerst den Widerspruch mit der bestehenden Regel klären.</p>
       ) : (
         answers.length > 0 && <p className="ok">Jetzt Entwürfe erstellen und einzeln prüfen.</p>
       )}

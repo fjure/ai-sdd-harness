@@ -431,6 +431,8 @@ test("A4 – eindeutige ID, Altbestand und Wiederaufbau", () => {
   assert(g.proven(g.get("K2")));
   importCase(h);
   assert.equal(h.state.events.filter((e) => e.type === "Testlauf").length, 2);
+  importCase(h, "", "<disabled/>");
+  assert.equal(graph(h.state).status(g.get("P1")), "Unknown");
 });
 
 import { projectContext } from "../src/application/context";
@@ -489,7 +491,11 @@ for (const [title, ...values] of [
     assert.throws(() => h.send({ op: "approve", role: "Product Owner", id: "S1" }), /Widerspruch/);
     assert(h.send({ op: "take", id: "T4" }).packet);
     h.change("E1", { answers: [answers[0]] });
-    const suggestions = h.send({ op: "suggest", id: "S1", answer: "Entwürfe" }).suggestions;
+    const suggestions = h.send({
+      op: "suggest",
+      id: "S1",
+      answer: "Bestätigte Antworten verwenden",
+    }).suggestions;
     assert(suggestions);
     assert.equal(suggestions.length, 6);
     for (const a of suggestions) {
@@ -518,3 +524,37 @@ for (const [title, ...values] of [
       assert(result.response?.includes(term), term);
     fresh.close();
   });
+
+import { perform } from "../src/composition";
+test("B2 – tatsächliche Änderung zwischen Start und Modellantwort", async () => {
+  const h = setup();
+  const file = join(h.store.path("Demo"), "input.ts");
+  writeFileSync(file, "1");
+  h.send({ op: "open" });
+  h.change("T1", { code: "input.ts" });
+  const run = () =>
+    perform(
+      h.store,
+      {
+        op: "suggest",
+        project: "Demo",
+        id: "S1",
+        answer: "Grenze prüfen",
+        role: "BA",
+        version: h.state.version,
+      },
+      new AbortController().signal,
+    );
+  const first = run();
+  writeFileSync(join(h.store.path("Demo"), "README.md"), "unabhängig");
+  assert((await first).suggestions);
+  h.send({ op: "open" });
+  const second = run();
+  writeFileSync(file, "2");
+  await assert.rejects(second, /veraltet/);
+  h.send({ op: "open" });
+  const out = h.send({ op: "resume", id: "T2" });
+  assert(out.packet?.Änderungen.includes("README"));
+  assert(!JSON.stringify(out.packet?.Kontext).includes("README"));
+  assert(!out.response?.includes("README"));
+});

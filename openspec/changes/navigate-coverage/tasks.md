@@ -1,2 +1,2 @@
-- [x] 1. Umsetzen und prüfen, dass weitere Knoten und Ursachen sind erreichbar
-- [x] 2. Umsetzen und prüfen, dass sie bleiben neben dem technischen Stand sichtbar und die Wirkung offen
+- [x] 1. Von T4 direkt zur Ursache T1 und zum 32. Nachbarn navigieren (Browser).
+- [x] 2. Epics, offene Abdeckung, Konflikte und Wirkung je Ziel getrennt darstellen (Browser).

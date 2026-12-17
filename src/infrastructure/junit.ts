@@ -25,10 +25,19 @@ export const junit: VerificationAdapter = {
       t["@_aih-basis"] === basis,
       "Bericht ohne passende Ausführungsbasis – historisch oder ungeklärt",
     );
+    check(!suites.some((s) => s.testsuite), "Verschachtelte JUnit-Suite nicht unterstützt");
     const values = ["error", "failure", "skipped"].filter((k) => k in t);
+    if (
+      Object.keys(t).some(
+        (k) =>
+          !k.startsWith("@_") &&
+          !["error", "failure", "skipped", "system-out", "system-err", "properties"].includes(k),
+      )
+    )
+      values.push("error");
     for (const k of ["status", "result"]) {
       const v = t[`@_${k}`]?.toLowerCase();
-      if (v === undefined || v === "run") continue;
+      if (v === undefined || (k === "status" && v === "run")) continue;
       values.push(
         ["notrun", "suppressed", "skipped", "disabled"].includes(v)
           ? "skipped"
