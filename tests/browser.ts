@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { Store } from "../src/store";
+import { Store } from "../src/composition";
 import { server } from "../src/server";
 const store = new Store(mkdtempSync(join(tmpdir(), "aih-browser-")));
 store.init("Antragsportal", true);
@@ -25,6 +25,27 @@ try {
     await page.screenshot({ path: `docs/screens/${name}.png`, fullPage: true });
   };
   await page.goto(`http://127.0.0.1:${address.port}`);
+  for (const [name, file] of [
+    ["BA", "dashboard"],
+    ["Product Owner", "po"],
+    ["Entwicklung", "entwicklung"],
+    ["QA", "qa"],
+  ]) {
+    await role(name);
+    await page.getByText(`Nächster Schritt · ${name}`).waitFor();
+    await shot(file);
+  }
+  await role("BA");
+  await page.getByRole("button", { name: /^Gesamtablauf prüfen.*T3 →/ }).click();
+  await page.locator(".network").waitFor();
+  await shot("abhaengigkeiten");
+  await page.locator(".nodes button").filter({ hasText: "T1" }).click();
+  await page.locator(".center").filter({ hasText: "T1" }).waitFor();
+  await click("Hierarchie");
+  await shot("hierarchie");
+  await page.locator(".nodes button").filter({ hasText: "S1" }).click();
+  await click("Traceability");
+  await shot("trace");
   await page.locator("nav button").filter({ hasText: "Rückfragen" }).click();
   await page.getByText("Produktziel", { exact: true }).waitFor();
   await page.locator("nav button").filter({ hasText: "E-Mail" }).click();
@@ -63,6 +84,27 @@ try {
   await click("Abnahme");
   await click("Test ausführen");
   await page.getByText(/Ausgeführt · Bestanden/).waitFor();
+  await page.getByText("Manueller Nachweis oder JUnit-XML").click();
+  await page.getByLabel("Beobachtung oder vollständiger XML-Bericht").fill("Nachprüfung");
+  await click("Manuell · Bestanden");
+  await page.locator(".evidence p").filter({ hasText: "Nachprüfung" }).waitFor();
+  const basis = await page
+    .locator("details")
+    .filter({ hasText: "Manueller Nachweis oder JUnit-XML" })
+    .locator("pre")
+    .innerText();
+  await page
+    .getByLabel("Beobachtung oder vollständiger XML-Bericht")
+    .fill(`<testsuite><testcase name="P1" aih-basis="${basis}"/></testsuite>`);
+  await click("JUnit importieren");
+  await page.getByText(/JUnit · Bestanden/).waitFor();
+  await shot("nachweis");
+  await click("Graph");
+  await click("Traceability");
+  await page.locator(".nodes button").filter({ hasText: "K2" }).click();
+  await page.locator(".nodes button").filter({ hasText: "P1" }).click();
+  await shot("trace");
+  await page.locator("nav button").filter({ hasText: "REST" }).click();
   await role("Entwicklung");
   await click("Arbeitsplan");
   await click("Task freigeben");
@@ -80,6 +122,14 @@ try {
   await shot("abnahme");
   await page.setViewportSize({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await click("Übersicht");
+  await shot("mobil");
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await click("Kriterium prüfen");
+  await click("Kriterium freigeben und Tests neu zuordnen");
+  await page.getByText("BA · freigegeben").waitFor();
+  await click("Abnahme");
+  await page.getByText(/Prüfstatus · Veraltet/).waitFor();
   await click("Neues Projekt");
   await page.getByLabel("Projektname").fill("Neustart");
   await click("Projekt anlegen");

@@ -8,9 +8,9 @@
     "aih": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint src tests",
-    "test": "tsx --test tests/core.test.ts",
+    "test": "tsx --test tests/*.test.ts",
     "e2e": "tsx tests/browser.ts",
-    "spec": "openspec validate build-local-workflow --strict",
+    "spec": "openspec validate --all --strict",
     "bench": "tsx tests/bench.ts"
   },
   "devDependencies": {
@@ -25,6 +25,7 @@
     "vite": "^7.3.8"
   },
   "dependencies": {
+    "fast-xml-parser": "^5.12.1",
     "lucide-react": "^1.93.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

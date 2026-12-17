@@ -1,4 +1,6 @@
-# Prüfprotokoll · 17. Dezember 2026
+# Erstiteration · 17. Dezember 2026
+
+[Prüfbericht der zweiten Iteration mit echten Projektdateien](stabilisierung.md). Die Bilder unter screens zeigen den aktuellen Browserlauf.
 
 Bezug ist [build-local-workflow](../openspec/changes/build-local-workflow/specs/local-workflow/spec.md). Die automatisierten Prüfungen verwenden wechselnde temporäre Projekte und lokale Testrollen. Die Prüfungen erteilen keine fachliche Freigabe für den Pilotbetrieb.
 

@@ -15,6 +15,9 @@ export const fields = z.strictObject({
   example: str.default(""),
   negative: str.default(""),
   method: str.default(""),
+  testFiles: str.optional(),
+  dataFiles: str.optional(),
+  environment: str.optional(),
   code: str.default(""),
   question: str.default(""),
   next: str.default(""),
@@ -40,6 +43,8 @@ export const event = z.strictObject({
   basis: str,
   at: z.iso.datetime(),
   note: str,
+  method: z.enum(["local", "manual", "junit"]).optional(),
+  result: z.enum(["Passed", "Failed", "Skipped", "Unknown"]).optional(),
   passed: z.boolean().optional(),
   code: str.optional(),
   data: str.optional(),
@@ -54,6 +59,7 @@ export type State = {
   head: string;
   changes: string;
   version: string;
+  inputs: Record<string, string>;
   hashes: Record<string, string>;
 };
 export const parents = {
@@ -107,7 +113,10 @@ export function graph(s: State) {
     return [
       ...context.map(ref),
       ...context.map((a) => s.hashes[a.id]),
-      ...(["Task", "Test"].includes(i.kind) ? [s.code] : []),
+      ...(i.kind === "Task"
+        ? context.filter((a) => a.kind === "Test").map((t) => s.inputs[t.id] ?? "Unknown")
+        : []),
+      ...(["Task", "Test"].includes(i.kind) ? [s.inputs[i.id] ?? "Unknown"] : []),
     ].join(" · ");
   }
   function associated(e: Entry) {
@@ -119,6 +128,7 @@ export function graph(s: State) {
         e.data &&
         e.criterion &&
         e.passed !== undefined &&
+        (!e.result || e.passed === (e.result === "Passed")) &&
         e.basis.endsWith(` · ${e.code}`) &&
         e.basis.split(" · ").includes(e.criterion) &&
         e.criterion.startsWith(`${t.parent}@`) &&
@@ -127,44 +137,57 @@ export function graph(s: State) {
         ),
     );
   }
-  const current = (e: Entry) => associated(e) && basis(get(e.target)) === e.basis;
+  const matches = (e: Entry) => associated(e) && basis(get(e.target)) === e.basis;
+  function current(e: Entry): boolean {
+    if (e.type === "Testlauf" && !s.inputs[e.target]) return false;
+    if (!matches(e)) return false;
+    const i = get(e.target);
+    return e.type !== "Freigabe" || i.kind !== "Task" || !missing(i).length;
+  }
   const approved = (i: Item) =>
     s.events.some((e) => e.type === "Freigabe" && e.target === i.id && current(e));
+  function status(t: Item) {
+    const runs = s.events.filter((e) => e.type === "Testlauf" && e.target === t.id);
+    if (!runs.length) return "NotExecuted";
+    if (!s.inputs[t.id]) return "Unknown";
+    const latest = runs.findLast(current);
+    if (!latest) return runs.some(associated) ? "Stale" : "Unknown";
+    return latest.result ?? (latest.passed ? "Passed" : "Failed");
+  }
   function proven(i: Item) {
     const tests = children(i, "Test");
-    return (
-      tests.length > 0 &&
-      tests.every(
-        (t) =>
-          s.events.findLast((e) => e.type === "Testlauf" && e.target === t.id && current(e))
-            ?.passed,
-      )
-    );
+    return tests.length > 0 && tests.every((t) => status(t) === "Passed");
   }
   function blockers(i: Item) {
-    const visited = new Set<string>();
-    function cycle(node: Item, path: string[]): string {
+    const done = new Set<string>();
+    const path = [i.id];
+    function visit(node: Item): string {
       if (path.includes(node.id)) return `Kreis ${[...path, node.id].join(" → ")}`;
-      if (visited.has(node.id)) return "";
-      visited.add(node.id);
-      for (const dep of node.requires) {
-        const reason = cycle(get(dep), [...path, node.id]);
+      if (done.has(node.id)) return "";
+      path.push(node.id);
+      for (const id of node.requires) {
+        const reason = visit(get(id));
         if (reason) return reason;
       }
+      const issue = missing(node, false)[0];
+      if (
+        !s.events.some((e) => e.type === "Freigabe" && e.target === node.id && matches(e)) ||
+        issue
+      )
+        return [path.join(" → "), issue || "Technische Freigabe fehlt"].join(" · ");
+      path.pop();
+      done.add(node.id);
       return "";
     }
     return i.requires
       .map(get)
       .map((dep) => {
-        visited.clear();
-        return {
-          dep,
-          reason: cycle(dep, [i.id]) || (!approved(dep) ? "Technische Freigabe fehlt" : ""),
-        };
+        path.length = 1;
+        return { dep, reason: visit(dep) };
       })
       .filter((x) => x.reason);
   }
-  function missing(i: Item): string[] {
+  function missing(i: Item, dependencies = true): string[] {
     const issues: string[] = [];
     if (!i.title.trim()) issues.push("Titel fehlt");
     if (
@@ -182,7 +205,8 @@ export function graph(s: State) {
         issues.push("Vollständiger Testentwurf fehlt");
     }
     if (i.kind === "Task") {
-      if (blockers(i).length) issues.push("Voraussetzungen offen");
+      if (!s.inputs[i.id]) issues.push("Auswirkung unbekannt – Codebezug prüfen");
+      if (dependencies) for (const b of blockers(i)) issues.push(b.reason);
       const story = get(i.parent ?? "");
       if (!approved(story)) issues.push("Story beim Product Owner offen");
       if (!children(story, "Kriterium").length) issues.push("Story ohne Kriterien");
@@ -195,6 +219,7 @@ export function graph(s: State) {
   }
   return {
     associated,
+    status,
     get,
     children,
     chain,
@@ -227,9 +252,16 @@ export function validate(s: State) {
     if (e.type === "Befund") check(e.role === "QA", "QA erforderlich");
   }
 }
-export function decide(s: State, i: Item, role: Role) {
+export function decide(s: State, i: Item, role: Role, reviewed?: string[]) {
   const g = graph(s);
   check(approver[i.kind] === role, "Keine Berechtigung für diese Freigabe");
+  if (i.kind === "Kriterium" && i.rev > 1) {
+    const expected = g.children(i, "Test").map(ref).sort();
+    check(
+      reviewed && JSON.stringify([...reviewed].sort()) === JSON.stringify(expected),
+      "Aktuelle Testfassungen ausdrücklich neu zuordnen",
+    );
+  }
   const errors = g.missing(i);
   check(!errors.length, errors.join(", "));
   check(!g.approved(i), "Bereits freigegeben");
@@ -238,7 +270,10 @@ export function decide(s: State, i: Item, role: Role) {
     target: i.id,
     basis: g.basis(i),
     role,
-    note: i.title,
+    note:
+      i.kind === "Kriterium" && i.rev > 1
+        ? [i.title, "Zuordnung", ...g.children(i, "Test").map(ref)].join(" · ")
+        : i.title,
     at: new Date().toISOString(),
   });
 }

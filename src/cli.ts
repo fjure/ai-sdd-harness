@@ -1,6 +1,6 @@
-import { Store } from "./store";
+import { Store } from "./composition";
 import { server } from "./server";
-import { apply } from "./application";
+import { apply } from "./composition";
 const [op, name = "Demo", id, ...args] = process.argv.slice(2);
 const store = new Store(process.env.AIH_HOME || ".workspace");
 if (op === "serve") {

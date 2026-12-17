@@ -525,3 +525,142 @@ footer {
     padding-block: 8px;
   }
 }
+
+.focus {
+  background: linear-gradient(115deg, #dbf5ec, white);
+  border-color: #b8dfd3;
+}
+.focus h2 {
+  margin-top: 10px;
+  font-size: 23px;
+}
+.focus small,
+.nodes > small {
+  font-weight: 650;
+  color: var(--green);
+}
+.metrics,
+.network,
+.modes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.metrics {
+  margin: 0 0 20px;
+}
+.metrics div {
+  flex: 1;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  color: #516875;
+}
+.metrics strong {
+  display: block;
+  color: #193841;
+  font-size: 23px;
+}
+.modes button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.network {
+  background:
+    radial-gradient(#d8e6e5 1px, transparent 1px) 0 0 / 14px 14px,
+    #f6f9fa;
+  padding: 28px 18px;
+  border-radius: 12px;
+  min-height: 290px;
+  margin-block: 22px;
+}
+.network > div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.nodes button,
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  width: 100%;
+  margin-top: 10px;
+  padding: 16px;
+  box-shadow: 0 3px 8px #1838380a;
+}
+.network > svg {
+  color: var(--green);
+  width: 32px;
+  height: 32px;
+}
+.center {
+  background: #123942;
+  border-radius: 12px;
+  color: white;
+  gap: 14px;
+}
+.center small {
+  color: #92e7d4;
+}
+.row span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 930px) {
+  .network {
+    flex-direction: column;
+  }
+  .network > div {
+    width: 100%;
+  }
+  .network > svg {
+    transform: rotate(90deg);
+  }
+  .metrics div {
+    min-width: 110px;
+  }
+}
+
+.center button {
+  color: var(--green);
+}
+.evidence + small {
+  display: block;
+  margin-bottom: 10px;
+}
+article > small {
+  display: block;
+  margin-block: 10px;
+}
+article details button {
+  margin: 4px;
+}
+
+@media (max-width: 680px) {
+  .metrics div {
+    min-width: 135px;
+    padding: 12px;
+  }
+  .metrics div:first-child {
+    flex-basis: 100%;
+  }
+  .metrics strong {
+    font-size: 19px;
+  }
+  .tabs {
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .tabs button {
+    font-size: 12px;
+    padding: 6px 0;
+  }
+  .project {
+    padding: 4px;
+  }
+  .project select {
+    padding-inline: 3px;
+  }
+}

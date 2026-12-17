@@ -1,5 +1,7 @@
 # Nächste OpenSpec-Änderungen
 
+Stand nach der [Stabilisierung](stabilisierung.md). Die lokale Laufzeit prüft Fähigkeiten und Abbruch. Offene technische Folgearbeiten sind eine paginierte API, Hintergrundindexierung mit Wiederanlauf und die Prüfung der Herkunft importierter Berichte.
+
 Priorisierung für den Pilotbetrieb. Noch nicht freigegeben oder umgesetzt.
 
 1. **isolate-model-execution** (N07, N10, F06). Prozess-Sandbox mit isoliertem Dateisystem, Werkzeugen, Ressourcen und Netzrichtlinien. Danach externe Anbieter mit Kontextkontrolle einschließlich nachgeladener Ergebnisse. Gegenprobe mit synthetischen Geheimnissen und verweigerter Freigabe durch den Agenten.

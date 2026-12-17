@@ -28,7 +28,7 @@ Bei leerem Arbeitsbereich erzeugt der Server einmalig ein eigenständiges Git-Re
 
 ## CLI und Prüfungen
 
-```sh
+```powershell
 npm run aih -- init MeinProjekt
 npm run aih -- demo Beispiel
 npm run aih -- validate Beispiel
@@ -40,16 +40,35 @@ npm test
 npm run build
 npm run e2e
 npm run bench
+$env:OPENSPEC_TELEMETRY='0'
 npm run spec
 ```
 
-E2E und Benchmark verwenden Edge headless, alternativ den installierten Browserkanal über AIH_BROWSER auswählen. E2E aktualisiert die drei Screenshots. Tests verwenden frische temporäre Git-Projekte. [Prüfprotokoll und Zuordnung](docs/verification.md) · [OpenSpec-Änderung](openspec/changes/build-local-workflow/proposal.md) · [Folgeänderungen](docs/roadmap.md)
+E2E und Benchmark verwenden Edge headless, alternativ den installierten Browserkanal über AIH_BROWSER auswählen. E2E aktualisiert die Browserbilder unter docs/screens. Der Benchmark erzeugt ein eigenes temporäres Git-Repository mit 10.000 Dateien und mehreren Indexkopien. Tests verwenden frische temporäre Git-Projekte. [Prüfprotokoll und Zuordnung](docs/verification.md) · [OpenSpec-Änderung](openspec/changes/build-local-workflow/proposal.md) · [Folgeänderungen](docs/roadmap.md)
 
 ## Betrieb und Grenzen
 
 - Testidentitäten sind frei wählbar. Keine produktive Authentifizierung, keine echten Modelle, Agentenprozesse oder externen Übertragungen. Projektdateien sind eine lokale Vertrauensgrenze. Wer Schreibzugriff auf Git hat, kann auch Historien manipulieren.
 - Jede Revision und jede Entscheidung liegt separat unter aih/ als Markdown mit einzeiligen JSON-Metadaten zwischen Trennlinien. Git-Commits, Review und Merge bleiben in menschlicher Hand. Keine automatische Ablage von Übergabedateien. Die CLI kann das Paket ausgeben. Die Versionsbasis umfasst das gesamte Projekt, ein Konflikt verlangt einen expliziten Vergleich vor erneutem Speichern.
 - Den laufenden Server mit Strg+C beenden. Nach hartem Abbruch eine verbliebene aih/.write erst nach Prüfung auf aktive Schreiber manuell entfernen. Bei ungültigen Dateien zeigt die CLI Validierungsfehler. Vor Wiederherstellung aus Git ungesicherte Bearbeitungen sichern.
-- Der Test führt ausschließlich die eingebaute Formularfunktion aus. Neue Regeln, Testversionen und echte REST-Integrationen benötigen einen passenden geprüften Runner. Manuelle Angaben bleiben ungeklärt. Ein grüner Test ersetzt keine fachliche Entscheidung.
-- Das Laufzeitmodell ist auf kleine lokale Projekte ausgelegt. Bei Zugriffen liest der Server die Markdown-Historie neu ein und bildet eine Prüfsumme über Projektdateien außerhalb von .git, aih, dist und node_modules. Eine Codeänderung entwertet konservativ alle technischen Belege dieses Projekts. Das Paket enthält Dateinamen und Hashes, keinen anwendbaren Git-Patch. Offene Fragen und fehlende Zuordnungen sind sichtbar.
+- Lokale Ausführung ist auf den fest eingebauten Demotest begrenzt. Die Quelldatei liegt jetzt in src/demo/example.ts. Der frühere Projektbezug src/example.ts#submit bleibt als logischer Name erhalten.
+- Der SQLite-Index liegt im jeweiligen Git-Verzeichnis unter .git/aih-index.sqlite. Zum Neuaufbau den Server beenden, die Indexdatei umbenennen und das Projekt erneut öffnen. Die Markdown-Dateien bleiben maßgeblich. Node 22.18 kennzeichnet SQLite als experimentell.
 - OpenSpec 2.0.0 ist als Entwicklungswerkzeug fixiert. Der npm-Override hebt cross-spawn auf 7.1.2 an. Die verwalteten Git-Projekte benötigen kein OpenSpec.
+
+## Übersicht, Graph und Nachweise
+
+Die Übersicht wechselt mit der Testrolle. Über eine blockierte Aufgabe führt der Graph zu den Voraussetzungen. Hierarchie zeigt Eltern und Kinder, Traceability führt zu Kriterien, Tests, Quellen und dem Verlauf.
+
+Für eigene Prüfungen als BA ein Kriterium mit Beispiel und Gegenbeispiel sowie einen Test mit Vorbedingung, Handlung, Erwartung, Datenstand und Quelldatei anlegen. Projektpfade mit Schrägstrichen relativ zum Projektstamm angeben, mehrere Dateien mit Komma trennen. Testdateien, Datendateien und Laufzeitprofil bei Bedarf ergänzen. Unbekannte oder fehlende Quellen verhindern einen aktuellen Nachweis. Nach einer Kriterienänderung prüft die BA die angezeigten Testrevisionen und bestätigt die Zuordnung erneut.
+
+Unter **Abnahme** kann QA einen Befund ohne Bewertung festhalten. Für einen manuellen Nachweis die Beobachtung im Test erfassen und ein Urteil wählen. Für JUnit vor Ausführung die angezeigte Basis an den vertrauenswürdigen Berichtersteller übergeben. Er muss sie bereits beim Lauf in den Testfall schreiben. Keine alten Berichte nachträglich ergänzen.
+
+```xml
+<testsuite>
+  <testcase name="P1" aih-basis="BEIM_LAUF_ERFASSTE_BASIS"/>
+</testsuite>
+```
+
+Das XML in das Eingabefeld kopieren und **JUnit importieren** wählen. Unterstützt werden testsuite und testsuites mit direkt enthaltenen Suiten, eine eindeutige Test-ID, maximal 200.000 Zeichen und keine DTD. Fehler, fachliches Scheitern und übersprungene Tests bleiben unterscheidbar. Die Metadaten sind nicht signiert. Der lokale Pilot setzt vertrauenswürdige Berichte voraus.
+
+[Prüfbericht zur Stabilisierung](docs/stabilisierung.md)

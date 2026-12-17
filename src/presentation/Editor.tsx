@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
-import { fields, type Kind, type Item, type State } from "./domain";
+import { fields, type Kind, type Item, type State } from "../domain";
 export const labels = {
   title: "Titel",
   text: "Beschreibung / Ziel",
@@ -11,7 +11,10 @@ export const labels = {
   example: "Beispiel",
   negative: "Gegenbeispiel",
   method: "Prüfmethode",
-  code: "Codebezug",
+  code: "Quelldateien (Pfade mit Komma trennen)",
+  testFiles: "Testdateien",
+  dataFiles: "Datendateien",
+  environment: "Laufzeitprofil",
   question: "Offene Fragen",
   next: "Nächster Prüfschritt",
   before: "Vorbedingung",
@@ -34,7 +37,7 @@ const keys = {
   Story: requirements,
   Task: ["text", "scope", "result", "code", "next", "question"],
   Kriterium: ["example", "negative", "method", "question"],
-  Test: ["before", "action", "result", "code", "data"],
+  Test: ["before", "action", "result", "code", "testFiles", "dataFiles", "environment", "data"],
 } as const;
 export type Draft = {
   kind: Kind;
@@ -118,7 +121,7 @@ export function Editor({
             <textarea
               aria-label={labels[k]}
               rows={k === "title" ? 1 : 2}
-              value={v[k]}
+              value={v[k] ?? ""}
               onChange={(e) => update({ [k]: e.target.value })}
             />
           </label>

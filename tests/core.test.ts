@@ -1,13 +1,15 @@
+import { renameSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, mkdtempSync, writeFileSync, readdirSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { apply, type Request } from "../src/application";
+import { apply, type Request } from "../src/composition";
 import { graph, fields, type Item } from "../src/domain";
-import { rule, testCase, submit } from "../src/example";
-import { analyst, selection } from "../src/adapters";
-import { Store } from "../src/store";
+import { rule, testCase, submit } from "../src/demo/example";
+import { analyst } from "../src/demo/models";
+import { selection } from "../src/application/context";
+import { Store } from "../src/composition";
 import { server } from "../src/server";
 
 function setup() {
@@ -157,4 +159,188 @@ test("S7 – late evidence and historical approvals", () => {
   assert(!g.approved(g.get("T2")));
   assert(g.approved(g.get("S1")));
   assert.doesNotThrow(() => h.send({ op: "open" }));
+});
+
+function verified() {
+  const h = setup();
+  h.send({ op: "save", parent: "S1", kind: "Kriterium", fields: rule });
+  h.send({ op: "save", parent: "K2", kind: "Test", fields: testCase });
+  h.send({ op: "approve", id: "S1", role: "Product Owner" });
+  h.send({ op: "approve", id: "K2" });
+  h.send({ op: "run", id: "P1", role: "QA" });
+  return h;
+}
+test("D1 – T4 prüft den vollständigen Pfad, T5 bleibt frei", () => {
+  const h = verified();
+  h.change("T2", { requires: ["T1"] });
+  h.change("T3", { requires: ["T2"] });
+  h.change("T4", { requires: ["T3"] });
+  h.send({ op: "save", parent: "S2", kind: "Task", fields: { title: "Frei" } });
+  const approve = (id: string) => h.send({ op: "approve", role: "Entwicklung", id });
+  for (const id of ["T1", "T2", "T3"]) approve(id);
+  assert(h.send({ op: "take", id: "T4" }).packet);
+  h.change("T1", { title: "Änderung" });
+  const g = graph(h.state);
+  assert(!g.approved(g.get("T3")));
+  assert(h.state.events.some((e) => e.target === "T3" && !g.current(e)));
+  for (const op of ["take", "resume"] as const)
+    assert.throws(() => h.send({ op, id: "T4" }), /T4 → T3 → T2 → T1/);
+  assert(h.send({ op: "take", id: "T5" }).packet);
+  approve("T1");
+  assert.throws(() => h.send({ op: "take", id: "T4" }), /T4 → T3 → T2/);
+  approve("T2");
+  assert(h.send({ op: "take", id: "T4" }).packet);
+});
+
+test("F07 – lokale Zuordnung und unbekannte Auswirkungen", () => {
+  const h = verified();
+  const file = (path: string) => join(h.store.path("Demo"), path);
+  const proof = () => {
+    h.send({ op: "open" });
+    const g = graph(h.state);
+    return g.proven(g.get("K2"));
+  };
+  writeFileSync(file("README.md"), "unabhängig");
+  assert(proof());
+  for (const path of ["check.ts", "data.json"]) writeFileSync(file(path), "a");
+  assert(proof());
+  h.change("P1", { testFiles: "check.ts", dataFiles: "data.json", environment: "pilot" });
+  h.send({ op: "approve", id: "K2" });
+  h.send({ op: "run", id: "P1", role: "QA" });
+  assert(proof());
+  for (const path of ["check.ts", "data.json"]) {
+    writeFileSync(file(path), "b");
+    assert(!proof());
+    writeFileSync(file(path), "a");
+    assert(proof());
+  }
+  h.change("P1", { code: "missing.ts" });
+  assert(!proof());
+  assert(!h.state.inputs.P1);
+  assert.equal(h.state.events.filter((e) => e.type === "Testlauf").length, 2);
+});
+
+test("V1 – JUnit bindet den Lauf vor Ausführung, manuelle Neubewertung", () => {
+  const h = verified();
+  const status = () => {
+    const g = graph(h.state);
+    return g.status(g.get("P1"));
+  };
+  const basis = graph(h.state).basis(graph(h.state).get("P1"));
+  const report = (body: string) =>
+    `<testsuite><testcase name="P1" aih-basis="${basis}">${body}</testcase></testsuite>`;
+  const run = (xml: string) =>
+    h.send({ op: "run", id: "P1", role: "QA", method: "junit", report: xml });
+  h.send({ op: "approve", role: "Entwicklung", id: "T1" });
+  for (const [body, want] of [
+    ["<failure/>", "Failed"],
+    ["<error/>", "Unknown"],
+    ["<skipped/>", "Skipped"],
+    ["", "Passed"],
+  ]) {
+    run(report(body));
+    assert.equal(status(), want);
+    if (want !== "Passed") assert(!graph(h.state).approved(graph(h.state).get("T1")));
+  }
+  h.change("K2", { title: "Rückmeldung geändert" });
+  assert.equal(status(), "Stale");
+  assert.throws(() => h.send({ op: "approve", id: "K2" }), /neu zuordnen/);
+  h.send({ op: "approve", id: "K2", reviewed: ["P1@1"] });
+  assert.throws(() => run(report("")), /Ausführungsbasis/);
+  assert.throws(() => run("<testsuite><testcase name='P1'/></testsuite>"), /Ausführungsbasis/);
+  assert.throws(() => h.send({ op: "run", id: "P1", role: "QA" }), /Ungeklärt/);
+  h.send({
+    op: "run",
+    id: "P1",
+    role: "QA",
+    method: "manual",
+    verdict: "Passed",
+    answer: "Neu beobachtet",
+  });
+  assert.equal(status(), "Passed");
+  h.send({ op: "save", kind: "Test", parent: "K2", fields: { title: "Weiterer Fall" } });
+  assert.equal(graph(h.state).status(graph(h.state).get("P2")), "NotExecuted");
+});
+
+test("I1 – Einzelimport, Wiederaufbau und externe Änderung", () => {
+  const h = setup();
+  h.change("S1", { title: "Indiziert" });
+  const index = h.store.index("Demo");
+  assert.equal(index.parsed, 1);
+  assert.equal(index.search("Indiziert")[0].id, "S1");
+  assert(index.neighbors("E1").some((i) => i.id === "S1"));
+  h.store.close();
+  const path = join(h.store.path("Demo"), ".git", "aih-index.sqlite");
+  const backup = join(h.store.path("Demo"), ".git", "previous.sqlite");
+  renameSync(path, backup);
+  assert.deepEqual(h.store.read("Demo"), h.state);
+  assert.equal(h.store.index("Demo").parsed, h.state.history.length);
+  h.store.read("Demo");
+  assert.equal(h.store.index("Demo").parsed, 0);
+});
+
+test("V2 – unabhängiger Prüffall mit expliziter Quelle und Neuzuordnung", () => {
+  const h = setup();
+  const file = join(h.store.path("Demo"), "preis.txt");
+  writeFileSync(file, "10");
+  h.send({ op: "open" });
+  h.send({
+    op: "save",
+    kind: "Kriterium",
+    parent: "S2",
+    fields: { title: "Preis sichtbar", example: "10", negative: "leer", method: "Sichtprüfung" },
+  });
+  h.send({
+    op: "save",
+    kind: "Test",
+    parent: "K2",
+    fields: {
+      title: "Preis",
+      before: "Artikel",
+      action: "Öffnen",
+      result: "10",
+      code: "preis.txt",
+      data: "Laden-1",
+    },
+  });
+  h.send({ op: "approve", role: "Product Owner", id: "S2" });
+  h.send({ op: "approve", id: "K2" });
+  const verify = () =>
+    h.send({
+      op: "run",
+      id: "P1",
+      role: "QA",
+      method: "manual",
+      verdict: "Passed",
+      answer: "10 sichtbar",
+    });
+  verify();
+  writeFileSync(file, "11");
+  h.send({ op: "open" });
+  const status = () => graph(h.state).status(graph(h.state).get("P1"));
+  assert.equal(status(), "Stale");
+  h.change("K2", { example: "11" });
+  h.change("P1", { result: "11" });
+  assert.throws(() => h.send({ op: "approve", id: "K2", reviewed: ["P1@1"] }), /neu zuordnen/);
+  h.send({ op: "approve", id: "K2", reviewed: ["P1@2"] });
+  assert.equal(status(), "Stale");
+  h.send({
+    op: "run",
+    id: "P1",
+    role: "QA",
+    method: "manual",
+    verdict: "Passed",
+    answer: "11 sichtbar",
+  });
+  assert.equal(status(), "Passed");
+});
+
+test("I2 – direkte Fremdbearbeitung vor dem Watch-Ereignis", () => {
+  const h = setup();
+  const file = join(h.store.folder("Demo"), "S1-r1.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("Als antragstellende", "Als externe"));
+  assert.throws(() => h.change("S1", { title: "Alter Entwurf" }), /Stand geändert/);
+  h.send({ op: "open" });
+  assert.match(graph(h.state).get("S1").text, /Als externe/);
+  assert.equal(graph(h.state).get("S1").rev, 1);
 });

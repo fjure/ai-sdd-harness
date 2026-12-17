@@ -1,3 +1,5 @@
+import { Index } from "./indexer";
+import { watch, type FSWatcher } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -11,11 +13,10 @@ import {
   renameSync,
 } from "node:fs";
 import { join } from "node:path";
-import { artifact, event, check, validate, type State, type Entry, type Item } from "./domain";
-import { demo } from "./example";
+import { check, validate, type State, type Entry, type Item } from "../domain";
 
 const digest = (v: string | Buffer) => createHash("sha256").update(v).digest("hex");
-const fixture = digest(readFileSync(new URL("./example.ts", import.meta.url)));
+
 function safe(path: string) {
   check(!lstatSync(path).isSymbolicLink(), "Verknüpfungen sind nicht zulässig");
   return path;
@@ -26,10 +27,11 @@ function git(dir: string, ...args: string[]) {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
+    maxBuffer: 64000000,
   }).trimEnd();
 }
 // Read objects directly. No checkout, filters, diff drivers or scripts from the project.
-function snapshot(dir: string) {
+function snapshot(dir: string, fixture: string) {
   safe(join(dir, ".git"));
   let head = "Kein Commit";
   if (git(dir, "rev-parse", "--revs-only", "HEAD"))
@@ -40,6 +42,7 @@ function snapshot(dir: string) {
       const m = /^\d+ blob (\w+)\t(.+)$/s.exec(line);
       if (m && !m[2].startsWith("aih/")) tracked.set(m[2], m[1]);
     }
+  const sources = new Map<string, string>();
   const files: string[] = [];
   const changes: string[] = [];
   function walk(base: string) {
@@ -50,6 +53,7 @@ function snapshot(dir: string) {
       if (!entry.isFile()) continue;
       const data = readFileSync(join(dir, name));
       const hash = digest(data);
+      sources.set(name, hash);
       files.push(`${name} ${hash}`);
       const oid = tracked.get(name);
       tracked.delete(name);
@@ -67,13 +71,26 @@ function snapshot(dir: string) {
   walk("");
   for (const name of tracked.keys()) changes.push(`Gelöscht ${name}`);
   return {
+    sources,
     head,
     code: digest(JSON.stringify([fixture, files.sort()])),
     changes: changes.join("\n") || "Keine Dateiänderungen",
   };
 }
+type ProjectCache = {
+  index: Index;
+  watcher?: FSWatcher;
+  dirty: boolean;
+  tree?: ReturnType<typeof snapshot>;
+  stamp?: number;
+};
 export class Store {
-  constructor(readonly root: string) {
+  constructor(
+    readonly root: string,
+    readonly fixture: string,
+    readonly demo: Item[],
+    readonly builtins: Record<string, string>,
+  ) {
     mkdirSync(root, { recursive: true });
   }
   path(name: string) {
@@ -92,26 +109,75 @@ export class Store {
     git(dir, "init", "--quiet");
     const folder = join(dir, "aih");
     mkdirSync(folder);
-    if (seed) for (const item of demo) this.append(folder, item);
+    if (seed) for (const item of this.demo) this.append(folder, item);
     return this.read(name);
   }
   folder(name: string) {
     return safe(join(safe(this.path(name)), "aih"));
   }
-  read(name: string): State {
+  private projects = new Map<string, ProjectCache>();
+  close() {
+    for (const p of this.projects.values()) {
+      p.watcher?.close();
+      p.index.db.close();
+    }
+    this.projects.clear();
+  }
+  private project(name: string) {
+    const dir = this.path(name);
+    const p = this.projects.get(dir);
+    if (p) return p;
     const folder = this.folder(name);
+    const index = new Index(folder, join(safe(join(dir, ".git")), "aih-index.sqlite"));
+    const cache: ProjectCache = { index, dirty: true };
+    try {
+      cache.watcher = watch(dir, { persistent: false, recursive: true }, (_, path) => {
+        const file = path?.replaceAll("\\", "/");
+        if (file?.startsWith(".git/") && !/^\.git\/(HEAD|refs\/|packed-refs)/.test(file)) return;
+        if (file?.startsWith("aih/")) {
+          if (!file.endsWith(".md")) return;
+          try {
+            if (!index.changed(file.slice(4))) return;
+          } catch {
+            cache.dirty = true;
+          }
+        }
+        cache.dirty = true;
+      });
+      cache.watcher.on("error", () => {
+        cache.dirty = true;
+        cache.watcher = undefined;
+      });
+    } catch {
+      cache.dirty = true;
+    }
+    this.projects.set(dir, cache);
+    return cache;
+  }
+  index(name: string) {
+    const p = this.project(name);
+    if (p.dirty) this.read(name);
+    return p.index;
+  }
+  read(name: string): State {
+    return this.load(name, true);
+  }
+  private load(name: string, refresh: boolean, append?: string): State {
+    const p = this.project(name);
+    const { index } = p;
+    if (refresh || append) index.sync(append);
+    if (refresh || !p.tree) p.tree = snapshot(this.path(name), this.fixture);
+    p.dirty = !p.watcher;
+    p.stamp = lstatSync(index.folder).mtimeMs;
     const history: Item[] = [],
       events: Entry[] = [];
     const hash = createHash("sha256");
-    for (const file of readdirSync(folder).sort()) {
-      if (!file.endsWith(".md")) continue;
-      const content = readFileSync(safe(join(folder, file)), "utf8").replaceAll("\r\n", "\n");
-      hash.update(file).update(content);
-      const [, meta, body] = /^---\n(.+)\n---\n\n([\s\S]*)\n$/.exec(content) ?? [];
-      check(meta, `Ungültiges Markdown in ${file}`);
-      const obj = JSON.parse(meta);
-      if (obj.type) events.push(event.parse({ ...obj, note: body }));
-      else history.push(artifact.parse({ ...obj, text: body }));
+    for (const file of [...index.rows.keys()].sort()) {
+      const row = index.rows.get(file);
+      if (!row) continue;
+      hash.update(file).update(row.hash);
+      if ("id" in row.value) history.push(row.value);
+      else events.push(row.value);
     }
     const map = new Map<string, Item>();
     for (const i of history.sort((a, b) => a.rev - b.rev)) {
@@ -122,11 +188,45 @@ export class Store {
       );
       map.set(i.id, i);
     }
-    const snap = snapshot(this.path(name));
+    const { sources, ...snap } = p.tree;
     const hashes = Object.fromEntries(
       Array.from(map.values(), (item) => [item.id, digest(JSON.stringify(item)).slice(0, 20)]),
     );
+    const inputs: Record<string, string> = {};
+    for (const i of map.values()) {
+      if (i.kind !== "Task" && i.kind !== "Test") continue;
+      const paths = [i.code, i.testFiles, i.dataFiles].flatMap(
+        (v) =>
+          v
+            ?.split(/[,\n]/)
+            .map((x) => x.trim().split("#")[0])
+            .filter(Boolean) ?? [],
+      );
+      const files = paths.map(
+        (p) => sources.get(p) ?? (Object.hasOwn(this.builtins, p) ? this.builtins[p] : undefined),
+      );
+      if (
+        !i.code.trim() ||
+        !paths.length ||
+        files.some((v) => typeof v !== "string") ||
+        (i.kind === "Test" && !i.data.trim())
+      )
+        continue;
+      inputs[i.id] = digest(
+        JSON.stringify([
+          paths,
+          files,
+          paths.map((p) => this.builtins[p]),
+          i.data,
+          i.environment,
+          process.version,
+          process.platform,
+          process.arch,
+        ]),
+      );
+    }
     const state = {
+      inputs,
       ...snap,
       hashes,
       version: hash.update(JSON.stringify(snap)).digest("hex"),
@@ -153,22 +253,35 @@ export class Store {
       { flag: "wx", flush: true },
     );
     renameSync(tmp, file);
+    return file;
   }
-  write(name: string, version: string, make: (s: State) => Item | Entry) {
+  write(name: string, version: string, make: (s: State) => Item | Entry, authoritative = false) {
     const folder = this.folder(name);
+    const p = this.project(name);
+    const refresh = authoritative || p.dirty || p.stamp !== lstatSync(folder).mtimeMs;
     const lock = join(folder, ".write");
     writeFileSync(lock, String(process.pid), { flag: "wx" });
     try {
-      const s = this.read(name);
+      const s = this.load(name, refresh);
       check(s.version === version, "Stand geändert. Projekt neu laden und Entwurf vergleichen.");
       const value = make(s);
+      // File notifications may still be queued when another editor saved this revision.
+      if ("id" in value && value.rev > 1) {
+        const previous = p.index.db
+          .prepare("SELECT file FROM docs WHERE id=? AND rev=?")
+          .get(value.id, value.rev - 1);
+        if (!previous || p.index.changed(String(previous.file))) {
+          p.dirty = true;
+          throw Error("Stand geändert. Projekt neu laden und Entwurf vergleichen.");
+        }
+      }
       if ("id" in value) s.items = [...s.items.filter((i) => i.id !== value.id), value];
       else s.events.push(value);
       validate(s);
-      this.append(folder, value);
-      return this.read(name);
+      return this.load(name, false, this.append(folder, value));
     } finally {
       unlinkSync(lock);
+      p.stamp = lstatSync(folder).mtimeMs;
     }
   }
 }

@@ -1,8 +1,9 @@
+import { terms } from "./Overview";
 import { ArrowUpRight } from "lucide-react";
 import { labels } from "./Editor";
-import { ref, type graph, type State, type Item } from "./domain";
-import { successor } from "./adapters";
-import type { apply } from "./application";
+import { ref, type graph, type State, type Item } from "../domain";
+import { successor } from "../demo/models";
+import type { apply } from "../composition";
 
 export function reviewViews(s: State, g: ReturnType<typeof graph>, go: (i: Item) => void) {
   function details(i: Item) {
@@ -46,7 +47,7 @@ export function reviewViews(s: State, g: ReturnType<typeof graph>, go: (i: Item)
           <b className={!g.current(e) ? "old" : ""}>
             {!g.associated(e) ? "Ungeklärt · " : !g.current(e) ? "Veraltet · " : ""}
             {e.type === "Testlauf"
-              ? `Ausgeführt · ${e.passed ? "Bestanden" : "Fehlgeschlagen"}`
+              ? `${e.method === "manual" ? "Manuell" : e.method === "junit" ? "JUnit" : "Ausgeführt"} · ${e.result ? terms[e.result] : e.passed ? "Bestanden" : "Fehlgeschlagen"}`
               : e.type === "Befund"
                 ? "Manuell · ungeklärt"
                 : "Freigabe"}{" "}

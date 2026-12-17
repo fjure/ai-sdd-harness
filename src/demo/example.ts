@@ -1,4 +1,4 @@
-import { artifact, type Item } from "./domain";
+import { artifact, type Item } from "../domain";
 export const rule = {
   title: "Ohne E-Mail bleibt der Versand gesperrt",
   example: "Eine gültige Adresse löst genau einen Request aus.",
@@ -21,7 +21,7 @@ export function submit(email: string, request: () => void) {
 export function execute(c: Item, t: Item) {
   const matches = (a: Item, b: Partial<Item>) =>
     Object.entries(b).every(([k, v]) => a[k as keyof Item] === v);
-  if (!matches(c, rule) || !matches(t, testCase) || c.rev !== 1 || t.rev !== 1)
+  if (!matches(c, rule) || !matches(t, testCase))
     throw Error("Ungeklärt – der kontrollierte Test deckt diese Fassung nicht ab.");
   const rows = ["", "   ", "test@example.org"].map((email, n) => {
     let count = 0;

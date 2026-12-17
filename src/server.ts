@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
-import { apply } from "./application";
+import { perform } from "./composition";
 import { check } from "./domain";
-import type { Store } from "./store";
+import type { Store } from "./composition";
 export function server(store: Store) {
   return createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -31,7 +31,13 @@ export function server(store: Store) {
           check(size < 1000000, "Eingabe zu groß");
           chunks.push(chunk);
         }
-        return res.end(JSON.stringify(apply(store, JSON.parse(Buffer.concat(chunks).toString()))));
+        const controller = new AbortController();
+        res.once("close", () => controller.abort());
+        return res.end(
+          JSON.stringify(
+            await perform(store, JSON.parse(Buffer.concat(chunks).toString()), controller.signal),
+          ),
+        );
       }
       const path = req.url === "/" ? "/index.html" : (req.url ?? "");
       check(/^\/(index\.html|assets\/[\w.-]+\.(js|css))$/.test(path), "Unbekannte Seite");
