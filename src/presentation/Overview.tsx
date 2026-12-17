@@ -96,6 +96,7 @@ export function Dashboard({ s, g, go, role }: Props & { role: Role }) {
           </div>
         ))}
       </div>
+      <Coverage s={s} g={g} go={go} />
       <div className="grid">
         <section>
           <h2>
@@ -165,6 +166,7 @@ export function Dashboard({ s, g, go, role }: Props & { role: Role }) {
   );
 }
 export function Relations({ s, g, go, active }: Props & { active: Item }) {
+  const [limits, expand] = useState<Record<string, number>>({});
   const [mode, setMode] = useState(active.kind === "Task" ? 1 : 0);
   const focus =
     mode === 1 && active.kind !== "Task" ? (g.children(active, "Task")[0] ?? active) : active;
@@ -186,10 +188,12 @@ export function Relations({ s, g, go, active }: Props & { active: Item }) {
             ]),
           ];
   function nodes(items: Item[], label: string) {
+    const key = focus.id + label;
+    const limit = limits[key] ?? 30;
     return (
       <div className="nodes">
         <small>{label}</small>
-        {items.slice(0, 30).map((i) => (
+        {items.slice(0, limit).map((i) => (
           <button type="button" key={i.id} onClick={() => go(i, 4)}>
             <small>
               {ref(i)} · {i.kind}
@@ -199,7 +203,11 @@ export function Relations({ s, g, go, active }: Props & { active: Item }) {
           </button>
         ))}
         {!items.length && <p>Keine Verknüpfung</p>}
-        {items.length > 30 && <small>30 von {items.length} angezeigt</small>}
+        {items.length > limit && (
+          <button type="button" onClick={() => expand({ ...limits, [key]: limit + 30 })}>
+            Weitere anzeigen · {limit} von {items.length}
+          </button>
+        )}
       </div>
     );
   }
@@ -245,10 +253,16 @@ export function Relations({ s, g, go, active }: Props & { active: Item }) {
         {nodes(after, ["Enthält", "Voraussetzung für", "Bezüge und Prüfungen"][mode])}
       </div>
       {g.blockers(focus).map((b) => (
-        <button type="button" className="row old" key={b.dep.id} onClick={() => go(b.dep, 4)}>
-          {b.reason}
-          <ArrowRight />
-        </button>
+        <article className="path" key={b.dep.id}>
+          <b className="old">{b.reason}</b>
+          <div>
+            {b.path.map((id) => (
+              <button type="button" key={id} onClick={() => go(g.get(id), 4)}>
+                {id} · {g.get(id).title}
+              </button>
+            ))}
+          </div>
+        </article>
       ))}
       {mode === 2 && (
         <>
@@ -264,5 +278,76 @@ export function Relations({ s, g, go, active }: Props & { active: Item }) {
         </>
       )}
     </section>
+  );
+}
+
+function Coverage({ s, g, go }: Props) {
+  return (
+    <section className="coverage">
+      <h2>Zielbild</h2>
+      {s.items
+        .filter((i) => i.kind === "Ziel")
+        .map((goal) => {
+          const epics = g.children(goal, "Epic");
+          return (
+            <div key={goal.id}>
+              <header>
+                <button className="link" type="button" onClick={() => go(goal)}>
+                  {goal.title}
+                </button>
+                <span>Wirkung offen · im Betrieb prüfen</span>
+              </header>
+              {!epics.length && <p>Noch kein Epic zugeordnet</p>}
+              {epics.map((epic) => {
+                const stories = g.children(epic, "Story");
+                const items = [epic, ...stories];
+                const gaps = items.filter((i) => {
+                  const criteria = g.children(i, "Kriterium");
+                  return !criteria.length || criteria.some((c) => !g.proven(c) || !g.approved(c));
+                });
+                const conflicts = items.filter((i) => i.answers?.length && g.conflicts(i).length);
+                return (
+                  <details key={epic.id}>
+                    <summary>
+                      {epic.title} · {stories.length} Stories · Abdeckung bei {gaps.length} von{" "}
+                      {items.length} Anforderungen offen · Widersprüche bei {conflicts.length}
+                    </summary>
+                    <button type="button" onClick={() => go(epic)}>
+                      Epic öffnen
+                    </button>
+                    {!stories.length && <p>Story fehlt</p>}
+                    {conflicts.map((i) => (
+                      <button className="row old" key={i.id} type="button" onClick={() => go(i)}>
+                        Widerspruch klären · {i.title}
+                      </button>
+                    ))}
+                    <GapList key={epic.id} gaps={gaps} go={go} g={g} />
+                  </details>
+                );
+              })}
+            </div>
+          );
+        })}
+    </section>
+  );
+}
+function GapList({ gaps, go, g }: { gaps: Item[] } & Pick<Props, "go" | "g">) {
+  const [limit, more] = useState(12);
+  return (
+    <>
+      {gaps.slice(0, limit).map((i) => (
+        <button type="button" className="row" key={i.id} onClick={() => go(i, 2)}>
+          {i.id} · {i.title}
+          <small>
+            {g.children(i, "Kriterium").length ? "Freigabe oder Nachweis fehlt" : "Kriterium fehlt"}
+          </small>
+        </button>
+      ))}
+      {gaps.length > limit && (
+        <button type="button" onClick={() => more(limit + 12)}>
+          Weitere Lücken
+        </button>
+      )}
+    </>
   );
 }

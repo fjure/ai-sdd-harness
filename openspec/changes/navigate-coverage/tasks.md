@@ -1,0 +1,2 @@
+- [x] 1. Umsetzen und prüfen, dass weitere Knoten und Ursachen sind erreichbar
+- [x] 2. Umsetzen und prüfen, dass sie bleiben neben dem technischen Stand sichtbar und die Wirkung offen

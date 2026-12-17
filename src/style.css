@@ -706,3 +706,16 @@ del {
 .inspect input {
   width: 100%;
 }
+.coverage header span {
+  font-size: 13px;
+  color: #865119;
+  background: #fff2d6;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+.coverage .row {
+  flex-wrap: wrap;
+}
+.path button {
+  margin: 8px 6px 0 0;
+}

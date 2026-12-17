@@ -268,7 +268,8 @@ export function graph(s: State) {
       .map(get)
       .map((dep) => {
         path.length = 1;
-        return { dep, reason: visit(dep) };
+        const reason = visit(dep);
+        return { dep, reason, path: [...path] };
       })
       .filter((x) => x.reason);
   }

@@ -214,6 +214,68 @@ try {
   await page.locator(".inspect").screenshot({ path: "docs/screens/bestand.png" });
   await click("Als Entwurf für S2 prüfen");
   await click("Verwerfen");
+  await page.getByText("Bestehenden Code verstehen").click();
+  await click("Übersicht");
+  await page
+    .locator(".coverage")
+    .getByText(/Wirkung offen/)
+    .waitFor();
+  let snapshot = store.read("Antragsportal");
+  const epic = snapshot.items.find((i) => i.id === "E1");
+  const rule = snapshot.items.find((i) => i.id === "S2")?.answers?.[0];
+  assert(epic && rule);
+  snapshot = store.write("Antragsportal", snapshot.version, () => ({
+    ...epic,
+    rev: epic.rev + 1,
+    answers: [{ ...rule, value: "Immer automatisch senden" }],
+  }));
+  await page.reload();
+  await page.locator(".coverage summary").click();
+  await shot("zielbild");
+  await page.locator(".coverage button").filter({ hasText: "Widerspruch klären" }).click();
+  await page
+    .locator(".conflict")
+    .getByText(/Immer automatisch/)
+    .waitFor();
+  await shot("konflikt");
+  for (const [id, requires] of [
+    ["T4", "T3"],
+    ["T3", "T2"],
+    ["T2", "T1"],
+  ]) {
+    const task = snapshot.items.find((i) => i.id === id);
+    assert(task);
+    snapshot = store.write("Antragsportal", snapshot.version, () => ({
+      ...task,
+      rev: task.rev + 1,
+      requires: [requires],
+    }));
+  }
+  await page.reload();
+  await page.locator("nav button").filter({ hasText: "Bestätigung texten" }).click();
+  await click("Graph");
+  await page
+    .locator(".path")
+    .getByText(/T4 → T3 → T2 → T1/)
+    .waitFor();
+  await shot("blockerpfad");
+  await page.locator(".path button").filter({ hasText: "T1" }).click();
+  await page.locator(".center").getByText(/T1@/).waitFor();
+  const template = snapshot.items.find((i) => i.id === "S1");
+  assert(template);
+  for (let n = 3; n <= 32; n++)
+    snapshot = store.write("Antragsportal", snapshot.version, () => ({
+      ...template,
+      id: `S${n}`,
+      rev: 1,
+      title: `Nachbar ${n}`,
+    }));
+  await page.reload();
+  await page.locator("nav button").filter({ hasText: "Vollständige Bestätigung" }).click();
+  await click("Graph");
+  await page.getByRole("button", { name: /Weitere anzeigen/ }).click();
+  await page.locator(".nodes button").filter({ hasText: "Nachbar 32" }).click();
+  await page.locator(".center").getByText("Nachbar 32").waitFor();
   assert.deepEqual(errors, []);
   console.log("S5 + S8 OK · Browser, mobile Breite, Neuanlage");
 } finally {
