@@ -265,6 +265,14 @@ export class Store {
       const s = this.load(name, refresh);
       check(s.version === version, "Stand geändert. Projekt neu laden und Entwurf vergleichen.");
       const value = make(s);
+      if (
+        "digest" in value &&
+        value.digest &&
+        s.events.some(
+          (e) => e.target === value.target && e.basis === value.basis && e.digest === value.digest,
+        )
+      )
+        return s;
       // File notifications may still be queued when another editor saved this revision.
       if ("id" in value && value.rev > 1) {
         const previous = p.index.db

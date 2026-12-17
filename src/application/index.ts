@@ -110,6 +110,7 @@ export function dispatch<A, B>(services: Services<A, B>, store: Repository, inpu
         return event.parse({ ...common, type: "Befund", note: r.answer });
       }
       check(i.kind === "Test" && i.parent, "Test auswählen");
+      check(!i.draft, "Test ist ausgegrenzt");
       check(s.inputs[i.id], "Auswirkung unbekannt – Code und Daten prüfen");
       const c = g.get(i.parent);
       check(g.approved(c), "BA-Freigabe fehlt");
@@ -125,6 +126,9 @@ export function dispatch<A, B>(services: Services<A, B>, store: Repository, inpu
         code: s.inputs[i.id],
         data: i.data,
         criterion: ref(c),
+        source: r.method,
+        runId: crypto.randomUUID(),
+        executedAt: r.method === "junit" ? undefined : common.at,
         ...outcome,
         method: r.method,
         passed: outcome.result === "Passed",

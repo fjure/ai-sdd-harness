@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import type { VerificationAdapter } from "../application/verification";
 import { check } from "../domain";
@@ -24,8 +25,43 @@ export const junit: VerificationAdapter = {
       t["@_aih-basis"] === basis,
       "Bericht ohne passende Ausführungsbasis – historisch oder ungeklärt",
     );
+    const values = ["error", "failure", "skipped"].filter((k) => k in t);
+    for (const k of ["status", "result"]) {
+      const v = t[`@_${k}`]?.toLowerCase();
+      if (v === undefined || v === "run") continue;
+      values.push(
+        ["notrun", "suppressed", "skipped", "disabled"].includes(v)
+          ? "skipped"
+          : v === "passed"
+            ? "passed"
+            : v === "failed"
+              ? "failure"
+              : "error",
+      );
+    }
     const result =
-      "error" in t ? "Unknown" : "failure" in t ? "Failed" : "skipped" in t ? "Skipped" : "Passed";
-    return { result, note: [test.id, t["@_classname"], result].filter(Boolean).join(" · ") };
+      new Set(values).size > 1 || values.includes("error")
+        ? "Unknown"
+        : values.includes("failure")
+          ? "Failed"
+          : values.includes("skipped")
+            ? "Skipped"
+            : "Passed";
+    const digest = createHash("sha256").update(report).digest("hex");
+    const sequence = t["@_aih-sequence"];
+    if (sequence !== undefined)
+      check(
+        /^\d+$/.test(sequence) && t["@_aih-source"]?.trim() && t["@_aih-run"]?.trim(),
+        "Quelle und Lauf-ID für Sequenz erforderlich",
+      );
+    return {
+      result,
+      digest,
+      source: t["@_aih-source"] || "JUnit",
+      runId: t["@_aih-run"] || digest,
+      sequence: sequence === undefined ? undefined : Number(sequence),
+      executedAt: t["@_timestamp"] ?? suites.find((s) => s.testcase?.includes(t))?.["@_timestamp"],
+      note: [test.id, t["@_classname"], result].filter(Boolean).join(" · "),
+    };
   },
 };

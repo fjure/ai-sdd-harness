@@ -126,6 +126,16 @@ export function Editor({
             />
           </label>
         ))}
+        {d.kind === "Test" && (
+          <label>
+            <input
+              type="checkbox"
+              checked={!!v.draft}
+              onChange={(e) => update({ draft: e.target.checked })}
+            />{" "}
+            Als Entwurf von Freigabe und Nachweis ausnehmen
+          </label>
+        )}
         {(["requires", "links"] as const)
           .filter((k) => k === "links" || d.kind === "Task")
           .map((k) => (

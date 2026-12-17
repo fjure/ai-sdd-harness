@@ -14,7 +14,7 @@ export function Dashboard({ s, g, go, role }: Props & { role: Role }) {
   const stories = s.items.filter((i) => i.kind === "Story");
   const tasks = s.items.filter((i) => i.kind === "Task");
   const criteria = s.items.filter((i) => i.kind === "Kriterium");
-  const tests = s.items.filter((i) => i.kind === "Test");
+  const tests = s.items.filter((i) => i.kind === "Test" && !i.draft);
   const blocked = tasks.filter((i) => g.blockers(i).length);
   const decisions = s.items.filter(
     (i) => ["Story", "Epic", "Kriterium", "Task"].includes(i.kind) && !g.approved(i),

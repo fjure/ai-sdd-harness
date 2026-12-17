@@ -1,0 +1,3 @@
+- [x] 1. Umsetzen und prüfen, dass Fehler und technische Sperre bleiben, Duplikat erzeugt keinen Eintrag
+- [x] 2. Umsetzen und prüfen, dass kein Erfolg zählt, ein gewöhnlicher gültiger Fall ist zulässig
+- [x] 3. Umsetzen und prüfen, dass BA muss ergänzen oder ausgrenzen, mindestens ein verbindlicher Test bleibt

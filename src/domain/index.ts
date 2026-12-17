@@ -15,6 +15,7 @@ export const fields = z.strictObject({
   example: str.default(""),
   negative: str.default(""),
   method: str.default(""),
+  draft: z.boolean().optional(),
   testFiles: str.optional(),
   dataFiles: str.optional(),
   environment: str.optional(),
@@ -45,6 +46,11 @@ export const event = z.strictObject({
   note: str,
   method: z.enum(["local", "manual", "junit"]).optional(),
   result: z.enum(["Passed", "Failed", "Skipped", "Unknown"]).optional(),
+  source: str.optional(),
+  runId: str.optional(),
+  sequence: z.int().nonnegative().optional(),
+  executedAt: str.optional(),
+  digest: str.optional(),
   passed: z.boolean().optional(),
   code: str.optional(),
   data: str.optional(),
@@ -102,14 +108,15 @@ export function graph(s: State) {
   function criteria(i: Item) {
     return chain(i).flatMap((a) => children(a, "Kriterium"));
   }
+  const binding = (c: Item) => children(c, "Test").filter((t) => !t.draft);
   function basis(i: Item) {
     let context = chain(i);
     if (i.kind === "Task")
       context = context.concat(
-        criteria(i).flatMap((c) => [c, ...children(c)]),
+        criteria(i).flatMap((c) => [c, ...binding(c)]),
         i.requires.map(get),
       );
-    if (i.kind === "Kriterium") context = context.concat(children(i));
+    if (i.kind === "Kriterium") context = context.concat(binding(i));
     return [
       ...context.map(ref),
       ...context.map((a) => s.hashes[a.id]),
@@ -139,23 +146,75 @@ export function graph(s: State) {
   }
   const matches = (e: Entry) => associated(e) && basis(get(e.target)) === e.basis;
   function current(e: Entry): boolean {
-    if (e.type === "Testlauf" && !s.inputs[e.target]) return false;
+    if (e.type === "Testlauf")
+      return !!s.inputs[e.target] && matches(e) && resolution(get(e.target)).runs.includes(e);
+    if (
+      e.type === "Freigabe" &&
+      get(e.target).kind === "Kriterium" &&
+      missing(get(e.target)).length
+    )
+      return false;
     if (!matches(e)) return false;
     const i = get(e.target);
     return e.type !== "Freigabe" || i.kind !== "Task" || !missing(i).length;
   }
   const approved = (i: Item) =>
     s.events.some((e) => e.type === "Freigabe" && e.target === i.id && current(e));
-  function status(t: Item) {
-    const runs = s.events.filter((e) => e.type === "Testlauf" && e.target === t.id);
-    if (!runs.length) return "NotExecuted";
-    if (!s.inputs[t.id]) return "Unknown";
-    const latest = runs.findLast(current);
-    if (!latest) return runs.some(associated) ? "Stale" : "Unknown";
-    return latest.result ?? (latest.passed ? "Passed" : "Failed");
+  function resolution(t: Item) {
+    const all = s.events.filter((e) => e.type === "Testlauf" && e.target === t.id);
+    const valid = all.filter(matches);
+    const empty = (status: "Unknown" | "Stale" | "NotExecuted", reason: string) => ({
+      status,
+      reason,
+      runs: [] as Entry[],
+    });
+    if (t.draft) return empty("NotExecuted", "Ausgegrenzter Entwurf");
+    if (!all.length) return empty("NotExecuted", "Noch kein Lauf");
+    if (!s.inputs[t.id]) return empty("Unknown", "Quellen fehlen");
+    if (!valid.length)
+      return empty(all.some(associated) ? "Stale" : "Unknown", "Keine passende Basis");
+    const imports = valid.filter((e) => e.method === "junit");
+    const verdict = (e: Entry) => e.result ?? (e.passed ? "Passed" : "Failed");
+    const local = valid.findLast((e) => e.method !== "junit");
+    const heads = imports.filter(
+      (e) =>
+        !imports.some(
+          (x) =>
+            x.source === e.source &&
+            e.sequence !== undefined &&
+            x.sequence !== undefined &&
+            x.sequence > e.sequence,
+        ),
+    );
+    if (
+      imports.some(
+        (e) =>
+          e.runId &&
+          imports.some(
+            (x) =>
+              x.source === e.source &&
+              x.runId === e.runId &&
+              (verdict(x) !== verdict(e) || x.sequence !== e.sequence),
+          ),
+      ) ||
+      new Set(heads.map(verdict)).size > 1
+    )
+      return empty("Unknown", "Widersprüchliche Läufe ohne eindeutige Quellreihenfolge");
+    if (!heads.length && local)
+      return { status: verdict(local), runs: [local], reason: "Letzte lokal beobachtete Prüfung" };
+    if (local && verdict(local) !== "Passed" && verdict(heads[0]) === "Passed")
+      return empty("Unknown", "Lokale Prüfung und Import widersprechen sich");
+    return {
+      status: verdict(heads[0]),
+      runs: heads,
+      reason: heads.every((e) => e.sequence !== undefined)
+        ? "Höchste Sequenz je Quelle · Importzeit ohne Einfluss"
+        : "Keine abweichende Importbewertung · Reihenfolge unbelegt",
+    };
   }
+  const status = (t: Item) => resolution(t).status;
   function proven(i: Item) {
-    const tests = children(i, "Test");
+    const tests = binding(i);
     return tests.length > 0 && tests.every((t) => status(t) === "Passed");
   }
   function blockers(i: Item) {
@@ -201,8 +260,19 @@ export function graph(s: State) {
       if (!approved(get(i.parent ?? ""))) issues.push("Anforderung beim Product Owner offen");
       if (!i.example.trim() || !i.negative.trim() || !i.method.trim())
         issues.push("Beispiel, Gegenbeispiel oder Prüfmethode fehlt");
-      if (!children(i).some((t) => [t.before, t.action, t.result].every((v) => v.trim())))
-        issues.push("Vollständiger Testentwurf fehlt");
+      if (!binding(i).length) issues.push("Mindestens ein verbindlicher Test erforderlich");
+      for (const t of binding(i)) {
+        const gaps = [t.title, t.before, t.action, t.result, t.data, t.code].flatMap((v, n) =>
+          v.trim()
+            ? []
+            : [
+                ["Titel", "Vorbedingung", "Handlung", "Ergebnis", "Testdatenstand", "Quellbezug"][
+                  n
+                ],
+              ],
+        );
+        if (gaps.length) issues.push(`${t.id} ergänzen · ${gaps.join(", ")}`);
+      }
     }
     if (i.kind === "Task") {
       if (!s.inputs[i.id]) issues.push("Auswirkung unbekannt – Codebezug prüfen");
@@ -218,6 +288,8 @@ export function graph(s: State) {
     return issues;
   }
   return {
+    binding,
+    resolution,
     associated,
     status,
     get,
@@ -256,7 +328,7 @@ export function decide(s: State, i: Item, role: Role, reviewed?: string[]) {
   const g = graph(s);
   check(approver[i.kind] === role, "Keine Berechtigung für diese Freigabe");
   if (i.kind === "Kriterium" && i.rev > 1) {
-    const expected = g.children(i, "Test").map(ref).sort();
+    const expected = g.binding(i).map(ref).sort();
     check(
       reviewed && JSON.stringify([...reviewed].sort()) === JSON.stringify(expected),
       "Aktuelle Testfassungen ausdrücklich neu zuordnen",
@@ -272,7 +344,7 @@ export function decide(s: State, i: Item, role: Role, reviewed?: string[]) {
     role,
     note:
       i.kind === "Kriterium" && i.rev > 1
-        ? [i.title, "Zuordnung", ...g.children(i, "Test").map(ref)].join(" · ")
+        ? [i.title, "Zuordnung", ...g.binding(i).map(ref)].join(" · ")
         : i.title,
     at: new Date().toISOString(),
   });

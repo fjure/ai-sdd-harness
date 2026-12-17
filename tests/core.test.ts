@@ -227,8 +227,9 @@ test("V1 – JUnit bindet den Lauf vor Ausführung, manuelle Neubewertung", () =
     return g.status(g.get("P1"));
   };
   const basis = graph(h.state).basis(graph(h.state).get("P1"));
+  let seq = 0;
   const report = (body: string) =>
-    `<testsuite><testcase name="P1" aih-basis="${basis}">${body}</testcase></testsuite>`;
+    `<testsuite><testcase aih-source="CI" aih-sequence="${++seq}" aih-run="r${seq}" name="P1" aih-basis="${basis}">${body}</testcase></testsuite>`;
   const run = (xml: string) =>
     h.send({ op: "run", id: "P1", role: "QA", method: "junit", report: xml });
   h.send({ op: "approve", role: "Entwicklung", id: "T1" });
@@ -343,4 +344,91 @@ test("I2 – direkte Fremdbearbeitung vor dem Watch-Ereignis", () => {
   h.send({ op: "open" });
   assert.match(graph(h.state).get("S1").text, /Als externe/);
   assert.equal(graph(h.state).get("S1").rev, 1);
+});
+
+function importCase(h: ReturnType<typeof setup>, attributes = "", body = "") {
+  const g = graph(h.state);
+  const xml = `<testcase name="P1" aih-basis="${g.basis(g.get("P1"))}" ${attributes}>${body}</testcase>`;
+  h.send({
+    op: "run",
+    id: "P1",
+    role: "QA",
+    method: "junit",
+    report: `<testsuite>${xml}</testsuite>`,
+  });
+}
+test("A1 – verspäteter Erfolg hebt Fehler nicht auf", () => {
+  const h = verified();
+  h.send({ op: "approve", role: "Entwicklung", id: "T1" });
+  const meta = (n: number) =>
+    `timestamp="2026-01-0${n}T00:00:00Z" aih-source="ci" aih-sequence="${n}" aih-run="build-${n}"`;
+  importCase(h, meta(3), "<failure/>");
+  importCase(h, meta(2));
+  let g = graph(h.state);
+  assert.equal(g.status(g.get("P1")), "Failed");
+  assert(!g.approved(g.get("T1")));
+  const version = h.state.version;
+  importCase(h, meta(2));
+  assert.equal(h.state.version, version);
+  importCase(h, meta(4));
+  g = graph(h.state);
+  assert(g.proven(g.get("K2")));
+  importCase(h, 'timestamp="2026-01-05T00:00:00Z"', "<failure/>");
+  assert.equal(graph(h.state).status(g.get("P1")), "Unknown");
+});
+test("A2 – unterdrückte und widersprüchliche Läufe", () => {
+  for (const a of [
+    'status="notrun" result="suppressed"',
+    'status="notrun" result="passed"',
+    'result="other"',
+  ]) {
+    const h = verified();
+    h.send({ op: "approve", role: "Entwicklung", id: "T1" });
+    importCase(h, a);
+    const g = graph(h.state);
+    assert(!g.approved(g.get("T1")));
+    assert(!g.proven(g.get("K2")));
+  }
+});
+test("A3 – verbindlicher Testumfang", () => {
+  const h = verified();
+  h.send({ op: "save", parent: "K2", kind: "Test", fields: { title: "Leer" } });
+  assert.throws(() => h.send({ op: "approve", id: "K2" }), /Vorbedingung/);
+  h.change("P2", { draft: true } as Partial<Item>);
+  const g = graph(h.state);
+  assert(g.proven(g.get("K2")));
+  assert(g.approved(g.get("K2")));
+  h.change("P1", { draft: true } as Partial<Item>);
+  assert.throws(() => h.send({ op: "approve", id: "K2" }), /verbindlich/);
+});
+
+test("A4 – eindeutige ID, Altbestand und Wiederaufbau", () => {
+  const h = verified();
+  for (const body of ["<testcase/>", '<testcase name="P1"/><testcase name="P1"/>'])
+    assert.throws(
+      () =>
+        h.send({
+          op: "run",
+          id: "P1",
+          role: "QA",
+          method: "junit",
+          report: `<testsuite>${body}</testsuite>`,
+        }),
+      /Test-ID/,
+    );
+  const folder = h.store.folder("Demo");
+  const file = join(folder, readdirSync(folder).find((f) => f.includes("Testlauf")) ?? "");
+  const parts = readFileSync(file, "utf8").split("\n");
+  const meta = JSON.parse(parts[1]);
+  for (const k of ["source", "runId", "executedAt"]) delete meta[k];
+  parts[1] = JSON.stringify(meta);
+  writeFileSync(file, parts.join("\n"));
+  h.store.close();
+  const path = join(h.store.path("Demo"), ".git", "aih-index.sqlite");
+  renameSync(path, `${path}.old`);
+  h.send({ op: "open" });
+  const g = graph(h.state);
+  assert(g.proven(g.get("K2")));
+  importCase(h);
+  assert.equal(h.state.events.filter((e) => e.type === "Testlauf").length, 2);
 });

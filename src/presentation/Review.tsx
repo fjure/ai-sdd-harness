@@ -54,11 +54,14 @@ export function reviewViews(s: State, g: ReturnType<typeof graph>, go: (i: Item)
             · {e.role}
           </b>
           <p>{e.note}</p>
-          <small>{e.at}</small>
+          <small>
+            {e.type === "Testlauf" && (g.current(e) ? "Maßgeblich · " : "Historisch · ")}
+            {e.source} {e.sequence} · {e.at}
+          </small>
           <details>
             <summary>Geprüfter Stand</summary>
             <small>
-              {e.basis} {e.data}
+              {e.basis} {e.data} {e.runId} {e.executedAt} {e.digest}
             </small>
           </details>
         </div>

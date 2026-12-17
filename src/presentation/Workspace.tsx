@@ -151,8 +151,8 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
         </small>
         {i.kind === "Kriterium" && i.rev > 1 && (
           <p>
-            Prüfen, ob {g.children(i, "Test").map(ref).join(", ")} die neue Fassung abdecken. Nach
-            der Zuordnung ist ein neuer Prüflauf erforderlich.
+            Prüfen, ob {g.binding(i).map(ref).join(", ")} die neue Fassung abdecken. Nach der
+            Zuordnung ist ein neuer Prüflauf erforderlich.
           </p>
         )}
         {role === who && (
@@ -164,7 +164,7 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
               send({
                 op: "approve",
                 id: i.id,
-                reviewed: i.kind === "Kriterium" ? g.children(i, "Test").map(ref) : undefined,
+                reviewed: i.kind === "Kriterium" ? g.binding(i).map(ref) : undefined,
               })
             }
           >
@@ -254,7 +254,8 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
           <article key={t.id}>
             <header>
               <b>
-                <FlaskConical /> {ref(t)} · Testentwurf
+                <FlaskConical /> {ref(t)} ·{" "}
+                {t.draft ? "Ausgegrenzter Entwurf" : "Verbindlicher Test"}
               </b>
               {pencil(t)}
             </header>
@@ -266,9 +267,13 @@ export function App({ names, initial }: { names: string[]; initial: State }) {
               <strong>Erwartet</strong> {t.result}
             </p>
             {details(t)}
-            {tab === 2 && (
-              <Verification {...{ project, s, g, t, role, busy, send, notes, write, evidence }} />
-            )}
+            {t.draft
+              ? evidence(t)
+              : tab === 2 && (
+                  <Verification
+                    {...{ project, s, g, t, role, busy, send, notes, write, evidence }}
+                  />
+                )}
           </article>
         ))}
         {add("Test", c.id)}

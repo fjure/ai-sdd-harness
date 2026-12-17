@@ -27,6 +27,7 @@ export function Verification({
   const key = [project, g.basis(t)].join("/");
   return (
     <>
+      <p>{g.resolution(t).reason}</p>
       {evidence(t)}
       <small>
         Prüfstatus ·{" "}
